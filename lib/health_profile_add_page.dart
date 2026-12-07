@@ -16,7 +16,13 @@ class HealthProfileAddPage extends StatefulWidget {
 class _HealthProfileAddPageState extends State<HealthProfileAddPage> {
   final _nameController = TextEditingController();
   final _birthYearController = TextEditingController();
-  final List<String> _relationships = ['Vợ/Chồng', 'Con', 'Bố', 'Mẹ', 'Khác'];
+  final List<String> _relationships = [
+    'Bản thân',
+    'Vợ/Chồng',
+    'Con',
+    'Bố/Mẹ',
+    'Khác',
+  ];
   String _relationship = 'Con';
   String? _memberId;
   HealthProfile? _editing;
@@ -54,10 +60,18 @@ class _HealthProfileAddPageState extends State<HealthProfileAddPage> {
   }
 
   @override
+  void dispose() {
+    _nameController.dispose();
+    _birthYearController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    bool isSelf = _editing != null && _editing!.relationship == 'Bản thân';
     return Scaffold(
-      appBar: AppBar(title: Text(_editing == null ? widget._title : 'Sửa hồ sơ')),
+      appBar: AppBar(
+        title: Text(_editing == null ? widget._title : 'Sửa hồ sơ'),
+      ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -71,28 +85,24 @@ class _HealthProfileAddPageState extends State<HealthProfileAddPage> {
               TextFormField(
                 controller: _birthYearController,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: 'Năm sinh (ví dụ 1975)'),
+                decoration: InputDecoration(labelText: 'Năm sinh '),
               ),
               const SizedBox(height: 8),
-              // Hồ sơ "Bản thân" thì không đổi quan hệ
-              if (!isSelf) ...[
-                Text('Quan hệ', style: Theme.of(context).textTheme.titleMedium),
-                Wrap(
-                  spacing: 8,
-                  children: _relationships.map((text) {
-                    return FilterChip(
-                      label: Text(text),
-                      selected: _relationship == text,
-                      onSelected: (bool selected) {
-                        setState(() {
-                          _relationship = text;
-                        });
-                      },
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 8),
-              ],
+              Text('Quan hệ', style: Theme.of(context).textTheme.titleMedium),
+              Wrap(
+                spacing: 8,
+                children: _relationships.map((text) {
+                  return FilterChip(
+                    label: Text(text),
+                    selected: _relationship == text,
+                    onSelected: (bool selected) {
+                      setState(() {
+                        _relationship = text;
+                      });
+                    },
+                  );
+                }).toList(),
+              ),
               const SizedBox(height: 16),
               Row(
                 children: [
@@ -155,9 +165,7 @@ class _HealthProfileAddPageState extends State<HealthProfileAddPage> {
         id: _editing!.id,
         memberId: _editing!.memberId,
         name: name,
-        relationship: _editing!.relationship == 'Bản thân'
-            ? 'Bản thân'
-            : _relationship,
+        relationship: _relationship,
         birthYear: year,
       );
       ret = await HealthProfileRepository.update(obj);

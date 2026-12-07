@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:health_app/health_profile.dart';
 import 'package:health_app/member.dart';
 
+/// Lưu phiên đăng nhập: memberId, role và hồ sơ sức khỏe đang chọn (profileId).
 class SessionHelper {
   static Future<bool> save(Member member) async {
     try {

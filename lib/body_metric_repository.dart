@@ -1,4 +1,4 @@
-import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:health_app/body_metric.dart';
 import 'package:health_app/db_helper.dart';
 
@@ -13,6 +13,15 @@ class BodyMetricRepository {
     return await db.delete('bodyMetric', where: 'id = ?', whereArgs: [id]);
   }
 
+  static Future<int> countByProfile(String profileId) async {
+    Database db = await DbHelper.instance.database;
+    var data = await db.rawQuery(
+      "SELECT COUNT(*) AS total FROM bodyMetric WHERE profileId = ?",
+      [profileId],
+    );
+    return data.first['total'] as int;
+  }
+
   // Mới nhất trước. Mỗi hồ sơ chỉ lấy dữ liệu của mình.
   static Future<List<BodyMetric>> getByProfile(String profileId) async {
     Database db = await DbHelper.instance.database;
@@ -20,7 +29,7 @@ class BodyMetricRepository {
       'bodyMetric',
       where: 'profileId = ?',
       whereArgs: [profileId],
-      orderBy: 'date DESC, id DESC',
+      orderBy: 'date DESC, time DESC, id DESC',
     );
     return data.map(BodyMetric.fromMap).toList();
   }

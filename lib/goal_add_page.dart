@@ -6,7 +6,7 @@ import 'package:health_app/goal_repository.dart';
 import 'package:health_app/helper.dart';
 import 'package:health_app/session_helper.dart';
 
-/// Đặt mục tiêu cân nặng.
+/// Đặt mục tiêu cân nặng (giảm hoặc tăng so với cân nặng mới nhất).
 class GoalAddPage extends StatefulWidget {
   final String _title;
   const GoalAddPage({super.key, required this._title});
@@ -25,6 +25,12 @@ class _GoalAddPageState extends State<GoalAddPage> {
   void initState() {
     super.initState();
     _loadData();
+  }
+
+  @override
+  void dispose() {
+    _targetController.dispose();
+    super.dispose();
   }
 
   void _loadData() async {
@@ -56,7 +62,9 @@ class _GoalAddPageState extends State<GoalAddPage> {
               TextFormField(
                 controller: _targetController,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: 'Cân nặng mục tiêu (kg)'),
+                decoration: InputDecoration(
+                  labelText: 'Cân nặng mục tiêu (kg)',
+                ),
               ),
               const SizedBox(height: 16),
               Row(

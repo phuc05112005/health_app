@@ -21,9 +21,9 @@ class _RolePageState extends State<RolePage> {
   }
 
   void _loadRoles() async {
-    // Chỉ admin được xem vai trò
     if (!await SessionHelper.requireAdmin(context)) return;
     var data = await RoleRepository.getRoles();
+    if (!mounted) return;
     setState(() {
       _roles = data;
     });

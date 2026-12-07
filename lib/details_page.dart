@@ -21,7 +21,7 @@ class _DetailsPageState extends State<DetailsPage> {
   bool _loaded = false;
 
   void _loadItem(int id) async {
-    String? mid = await SessionHelper.profileId;
+    String? pid = await SessionHelper.profileId;
     ActivityType? item = await ActivityTypeRepository.getActivityType(id);
     List<ActivityType> relation = [];
     if (item != null) {
@@ -29,13 +29,12 @@ class _DetailsPageState extends State<DetailsPage> {
     }
     if (!mounted) return;
     setState(() {
-      _profileId = mid;
+      _profileId = pid;
       _item = item;
       _relation = relation;
     });
   }
 
-  // Nhận id bài tập từ Navigator.pushNamed(arguments: id), chỉ tải một lần
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -87,20 +86,10 @@ class _DetailsPageState extends State<DetailsPage> {
               ],
             ),
             const SizedBox(height: 16),
-            Wrap(
-              spacing: 8,
-              children: [
-                ElevatedButton.icon(
-                  onPressed: _onAddPlan,
-                  label: Text('Thêm vào kế hoạch'),
-                  icon: Icon(Icons.add_task),
-                ),
-                ElevatedButton.icon(
-                  onPressed: _onSchedule,
-                  label: Text('Lên lịch tập'),
-                  icon: Icon(Icons.event),
-                ),
-              ],
+            ElevatedButton.icon(
+              onPressed: _onAddPlan,
+              label: Text('Thêm vào kế hoạch'),
+              icon: Icon(Icons.add_task),
             ),
             if (_relation.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -127,27 +116,70 @@ class _DetailsPageState extends State<DetailsPage> {
     );
   }
 
+  Future<int?> _askMinutes() {
+    final controller = TextEditingController(text: '30');
+    String? error;
+    return showDialog<int>(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setLocal) {
+            return AlertDialog(
+              title: Text('Thêm ${_item!.name} vào kế hoạch'),
+              content: TextField(
+                controller: controller,
+                keyboardType: TextInputType.number,
+                autofocus: true,
+                decoration: InputDecoration(
+                  labelText: 'Số phút (5 -> 600)',
+                  errorText: error,
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Hủy'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    int? minutes = Helper.parseInt(controller.text);
+                    if (minutes == null || minutes < 5 || minutes > 600) {
+                      setLocal(() {
+                        error = 'Số phút phải từ 5 đến 600';
+                      });
+                      return;
+                    }
+                    Navigator.pop(ctx, minutes);
+                  },
+                  child: const Text('Thêm'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   void _onAddPlan() async {
     if (_profileId == null) {
       showMessage(context, 'Vui lòng đăng nhập để thêm vào kế hoạch');
       return;
     }
+    int? minutes = await _askMinutes();
+    if (minutes == null) return;
     int ret = await PlanRepository.add(
-      Plan(profileId: _profileId!, activityTypeId: _item!.id!, minutes: 30),
+      Plan(
+        profileId: _profileId!,
+        activityTypeId: _item!.id!,
+        minutes: minutes,
+      ),
     );
     if (!mounted) return;
     if (ret > 0) {
-      showMessage(context, 'Đã thêm 30 phút vào kế hoạch hôm nay');
+      showMessage(context, 'Đã thêm $minutes phút ${_item!.name} vào kế hoạch');
     } else {
       showMessage(context, 'Thêm vào kế hoạch thất bại');
     }
-  }
-
-  void _onSchedule() async {
-    if (_profileId == null) {
-      showMessage(context, 'Vui lòng đăng nhập để lên lịch tập');
-      return;
-    }
-    await Navigator.pushNamed(context, '/schedule_add', arguments: _item!.id);
   }
 }

@@ -1,4 +1,4 @@
-/// Thống kê một ngày: số buổi, tổng phút, tổng calo (kết quả GROUP BY).
+/// Thống kê một ngày: số buổi, tổng phút, tổng calo (kết quả GROUP BY date).
 class DailyStat {
   final String date; // yyyy-MM-dd
   final int sessions;
@@ -14,7 +14,7 @@ class DailyStat {
     return DailyStat(
       date: map['date'],
       sessions: map['sessions'],
-      minutes: map['minutes'],
+      minutes: (map['minutes'] as num).toInt(),
       calories: (map['calories'] as num).toDouble(),
     );
   }

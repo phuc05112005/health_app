@@ -5,7 +5,7 @@ class Goal {
   final String profileId;
   final double startWeight;
   final double targetWeight;
-  final String createdDate; // yyyy-MM-dd
+  final String createdDate;
   Goal({
     this.id,
     required this.profileId,

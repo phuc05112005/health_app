@@ -60,7 +60,9 @@ class _MemberPageState extends State<MemberPage> {
                   DataCell(
                     ElevatedButton.icon(
                       // Không cho admin tự xóa chính mình
-                      onPressed: item.id == _myId ? null : () => _onDelete(item.id),
+                      onPressed: item.id == _myId
+                          ? null
+                          : () => _onDelete(item),
                       label: const Text('Xóa'),
                       icon: const Icon(Icons.delete),
                     ),
@@ -74,8 +76,29 @@ class _MemberPageState extends State<MemberPage> {
     );
   }
 
-  void _onDelete(String id) async {
-    int ret = await MemberRepository.delete(id);
+  void _onDelete(Member item) async {
+    bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Xóa thành viên ${item.email}?'),
+        content: const Text(
+          'Toàn bộ hồ sơ sức khỏe và dữ liệu của thành viên này sẽ bị xóa.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (item.id == _myId) return; // chặn admin tự xóa chính mình
+    int ret = await MemberRepository.delete(item.id);
     if (!mounted) return;
     if (ret > 0) {
       showMessage(context, 'Đã xóa');

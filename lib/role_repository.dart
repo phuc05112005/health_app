@@ -1,11 +1,11 @@
-import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:health_app/db_helper.dart';
 import 'package:health_app/role.dart';
 
 class RoleRepository {
   static Future<List<Role>> getRoles() async {
     Database db = await DbHelper.instance.database;
-    List<Map<String, Object?>> data = await db.query('role');
+    List<Map<String, Object?>> data = await db.query('role', orderBy: 'id');
     return data.map(Role.fromMap).toList();
   }
 

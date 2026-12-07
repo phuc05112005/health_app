@@ -1,4 +1,4 @@
-/// Một bài tập trong thư viện (giống Bike của mẫu).
+/// Một bài tập trong thư viện (giống Bike của Trek Bikes).
 /// categoryName chỉ có khi lấy bằng JOIN với category.
 /// equipment, benefit, note có thể rỗng (NULL).
 class ActivityType {
@@ -28,7 +28,9 @@ class ActivityType {
     return ActivityType(
       id: map['id'],
       categoryId: map['categoryId'],
-      categoryName: map.containsKey('categoryName') ? map['categoryName'] : null,
+      categoryName: map.containsKey('categoryName')
+          ? map['categoryName']
+          : null,
       name: map['name'],
       caloPerMinute: (map['caloPerMinute'] as num).toDouble(),
       intensity: map['intensity'],

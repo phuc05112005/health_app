@@ -1,4 +1,4 @@
-/// Một dòng trong kế hoạch hôm nay (giống Cart của mẫu, minutes như quantity).
+/// Một dòng trong kế hoạch tập (giống Cart của Trek Bikes, minutes như quantity).
 /// activityName và caloPerMinute chỉ có khi lấy bằng JOIN với activityType.
 class Plan {
   final int? id;
@@ -20,7 +20,9 @@ class Plan {
       id: map['id'],
       profileId: map['profileId'],
       activityTypeId: map['activityTypeId'],
-      activityName: map.containsKey('activityName') ? map['activityName'] : null,
+      activityName: map.containsKey('activityName')
+          ? map['activityName']
+          : null,
       caloPerMinute: map.containsKey('caloPerMinute')
           ? (map['caloPerMinute'] as num).toDouble()
           : null,

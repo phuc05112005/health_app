@@ -51,12 +51,13 @@ class _GoalPageState extends State<GoalPage> {
         _latest!.weight,
       );
     }
+    bool reached = _goal != null && _latest != null && progress >= 1.0;
     return Scaffold(
       appBar: AppBar(
         title: Text(
           _profileName == null
               ? widget._title
-              : '${widget._title} (${_profileName})',
+              : '${widget._title} ($_profileName)',
         ),
       ),
       body: SingleChildScrollView(
@@ -71,7 +72,9 @@ class _GoalPageState extends State<GoalPage> {
                 'Mục tiêu cân nặng',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              Text('Lúc đặt mục tiêu: ${_goal!.startWeight.toStringAsFixed(1)} kg'),
+              Text(
+                'Lúc đặt mục tiêu: ${_goal!.startWeight.toStringAsFixed(1)} kg',
+              ),
               Text('Mục tiêu: ${_goal!.targetWeight.toStringAsFixed(1)} kg'),
               Text(
                 _latest == null
@@ -81,6 +84,14 @@ class _GoalPageState extends State<GoalPage> {
               const SizedBox(height: 8),
               LinearProgressIndicator(value: progress),
               Text('Đã đạt ${(progress * 100).toStringAsFixed(0)}%'),
+              if (reached)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Chip(
+                    avatar: Icon(Icons.emoji_events, color: Colors.amber),
+                    label: Text('Đã đạt mục tiêu!'),
+                  ),
+                ),
             ],
             const SizedBox(height: 24),
             ElevatedButton.icon(
@@ -95,7 +106,7 @@ class _GoalPageState extends State<GoalPage> {
   }
 
   void _onSetGoal() async {
-    // Cân nặng lúc đặt mục tiêu lấy từ chỉ số mới nhất
+    // Bắt buộc có ít nhất 1 chỉ số cơ thể: cân nặng mới nhất làm cân nặng bắt đầu
     if (_latest == null) {
       showMessage(context, 'Hãy nhập chỉ số cơ thể trước');
       return;

@@ -1,4 +1,4 @@
-import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:health_app/db_helper.dart';
 import 'package:health_app/goal.dart';
 

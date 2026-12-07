@@ -1,4 +1,4 @@
-import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
+import 'package:sqflite/sqflite.dart';
 import 'package:health_app/db_helper.dart';
 import 'package:health_app/health_profile.dart';
 
@@ -23,19 +23,50 @@ class HealthProfileRepository {
     );
   }
 
-  // Xóa hồ sơ kèm toàn bộ dữ liệu sức khỏe của hồ sơ đó.
+  // Xóa toàn bộ dữ liệu con của một hồ sơ (không xóa chính hồ sơ).
+  static Future<void> deleteProfileData(
+    DatabaseExecutor db,
+    String profileId,
+  ) async {
+    await db.rawDelete(
+      "DELETE FROM workoutSessionDetail WHERE sessionId IN (SELECT id FROM workoutSession WHERE profileId = ?)",
+      [profileId],
+    );
+    for (String table in ['workoutSession', 'bodyMetric', 'goal', 'plan']) {
+      await db.delete(table, where: 'profileId = ?', whereArgs: [profileId]);
+    }
+  }
+
+  // Xóa hồ sơ kèm toàn bộ dữ liệu của hồ sơ đó.
+  // Chặn xóa hồ sơ cuối cùng của tài khoản: trả về -1.
   static Future<int> delete(String id) async {
     Database db = await DbHelper.instance.database;
-    for (String table in [
-      'bodyMetric',
-      'activityLog',
-      'goal',
-      'plan',
-      'schedule',
-    ]) {
-      await db.delete(table, where: 'profileId = ?', whereArgs: [id]);
-    }
-    return await db.delete('healthProfile', where: 'id = ?', whereArgs: [id]);
+    var rows = await db.query(
+      'healthProfile',
+      columns: ['memberId'],
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+    if (rows.isEmpty) return 0;
+    String memberId = rows.first['memberId'] as String;
+    if (await countByMember(memberId) <= 1) return -1;
+    return await db.transaction((txn) async {
+      await deleteProfileData(txn, id);
+      return await txn.delete(
+        'healthProfile',
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
+  }
+
+  static Future<int> countByMember(String memberId) async {
+    Database db = await DbHelper.instance.database;
+    var data = await db.rawQuery(
+      "SELECT COUNT(*) AS total FROM healthProfile WHERE memberId = ?",
+      [memberId],
+    );
+    return data.first['total'] as int;
   }
 
   // Hồ sơ cũ nhất (tạo lúc đăng ký) đứng đầu.
@@ -68,15 +99,25 @@ class HealthProfileRepository {
     return null;
   }
 
-  // Tổng quan cho admin: tất cả hồ sơ, kèm email chủ tài khoản và cân nặng, chiều cao mới nhất.
+  // Tổng quan cho admin: kèm tên & email chủ tài khoản và đầy đủ chỉ số mới nhất.
   static Future<List<HealthProfile>> getOverview() async {
     Database db = await DbHelper.instance.database;
     String sql = """
-      SELECT healthProfile.*, member.email AS ownerEmail,
+      SELECT healthProfile.*,
+        member.email AS ownerEmail,
+        (member.surname || ' ' || member.givenName) AS ownerName,
         (SELECT weight FROM bodyMetric WHERE bodyMetric.profileId = healthProfile.id
-           ORDER BY date DESC, id DESC LIMIT 1) AS weight,
+           ORDER BY date DESC, time DESC, id DESC LIMIT 1) AS weight,
         (SELECT height FROM bodyMetric WHERE bodyMetric.profileId = healthProfile.id
-           ORDER BY date DESC, id DESC LIMIT 1) AS height
+           ORDER BY date DESC, time DESC, id DESC LIMIT 1) AS height,
+        (SELECT heartRate FROM bodyMetric WHERE bodyMetric.profileId = healthProfile.id
+           ORDER BY date DESC, time DESC, id DESC LIMIT 1) AS heartRate,
+        (SELECT systolic FROM bodyMetric WHERE bodyMetric.profileId = healthProfile.id
+           ORDER BY date DESC, time DESC, id DESC LIMIT 1) AS systolic,
+        (SELECT diastolic FROM bodyMetric WHERE bodyMetric.profileId = healthProfile.id
+           ORDER BY date DESC, time DESC, id DESC LIMIT 1) AS diastolic,
+        (SELECT note FROM bodyMetric WHERE bodyMetric.profileId = healthProfile.id
+           ORDER BY date DESC, time DESC, id DESC LIMIT 1) AS note
       FROM healthProfile JOIN member ON healthProfile.memberId = member.id
       ORDER BY member.email, healthProfile.rowid
     """;

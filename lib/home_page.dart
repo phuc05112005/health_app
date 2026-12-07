@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:health_app/activity_type.dart';
 import 'package:health_app/activity_type_repository.dart';
@@ -5,33 +7,42 @@ import 'package:health_app/category.dart';
 import 'package:health_app/category_repository.dart';
 import 'package:health_app/health_profile_repository.dart';
 import 'package:health_app/helper.dart';
+import 'package:health_app/member_repository.dart';
+import 'package:health_app/plan_repository.dart';
 import 'package:health_app/reminder_helper.dart';
 import 'package:health_app/session_helper.dart';
 
 class HomePage extends StatefulWidget {
   final String _title;
-  const HomePage({super.key, required this._title});
+  const HomePage({super.key, required String title}) : _title = title;
 
   @override
   State<StatefulWidget> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
+  static const int _pageSize = 6;
+  final TextEditingController _searchController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   String? _memberId;
   String? _role;
   String? _email;
+  String? _avatarPath;
   String? _profileName;
+  int _planCount = 0;
   List<String> _reminders = [];
   List<Category> _categories = [];
   List<ActivityType> _activityTypes = [];
   int? _categoryId;
+  int _currentPage = 1;
+  int _totalPages = 1;
+  int _totalItems = 0;
 
   Future<void> _loadData() async {
     String? mid = await SessionHelper.memberId;
     String? role = await SessionHelper.role;
     String? eml = await SessionHelper.email;
     String? pid = await SessionHelper.profileId;
-    // Hồ sơ không còn trong database (ví dụ vừa xóa DB để demo lại) thì đăng xuất
     if (pid != null &&
         await HealthProfileRepository.getHealthProfile(pid) == null) {
       await SessionHelper.delete();
@@ -41,41 +52,66 @@ class _HomePageState extends State<HomePage> {
       pid = null;
     }
     String? pname = await SessionHelper.profileName;
-    // Phải có cả tài khoản lẫn hồ sơ đang xem mới tính là đã đăng nhập
     bool loggedIn = mid != null && role != null && pid != null;
     List<String> reminders = [];
+    int planCount = 0;
+    String? avatarPath;
     if (pid != null && loggedIn) {
       reminders = await ReminderHelper.getReminders(pid);
+      planCount = await PlanRepository.countByProfile(pid);
+      var member = await MemberRepository.getMemberById(mid);
+      avatarPath = member?.avatar;
     }
     if (!mounted) return;
     setState(() {
       _memberId = loggedIn ? mid : null;
       _role = loggedIn ? role : null;
       _email = loggedIn ? eml : null;
+      _avatarPath = loggedIn ? avatarPath : null;
       _profileName = loggedIn ? pname : null;
       _reminders = reminders;
+      _planCount = planCount;
     });
   }
 
   void _loadCategories() async {
     var data = await CategoryRepository.getCategories();
     if (!mounted) return;
+    bool needReload = false;
     setState(() {
       _categories = data;
+      if (_categoryId != null && !data.any((c) => c.id == _categoryId)) {
+        _categoryId = null;
+        _currentPage = 1;
+        needReload = true;
+      }
     });
+    if (needReload) {
+      _loadActivityTypes();
+    }
   }
 
   void _loadActivityTypes() async {
-    List<ActivityType> data;
-    if (_categoryId != null) {
-      data = await ActivityTypeRepository.getActivityTypesByCategory(
-        _categoryId!,
-      );
-    } else {
-      data = await ActivityTypeRepository.getActivityTypes();
-    }
+    String keyword = _searchController.text.trim();
+    int total = await ActivityTypeRepository.countFiltered(
+      categoryId: _categoryId,
+      keyword: keyword,
+    );
+    int totalPages = total == 0 ? 1 : (total / _pageSize).ceil();
+    int targetPage = _currentPage > totalPages ? totalPages : _currentPage;
+    if (targetPage < 1) targetPage = 1;
+
+    List<ActivityType> data = await ActivityTypeRepository.getPaged(
+      page: targetPage,
+      pageSize: _pageSize,
+      categoryId: _categoryId,
+      keyword: keyword,
+    );
     if (!mounted) return;
     setState(() {
+      _totalItems = total;
+      _totalPages = totalPages;
+      _currentPage = targetPage;
       _activityTypes = data;
     });
   }
@@ -89,131 +125,211 @@ class _HomePageState extends State<HomePage> {
   }
 
   @override
+  void dispose() {
+    _searchController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  bool get _hasValidAvatar {
+    return _avatarPath != null &&
+        _avatarPath!.isNotEmpty &&
+        File(_avatarPath!).existsSync();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    bool loggedIn = _memberId != null;
     return Scaffold(
-      appBar: AppBar(title: Text(widget._title)),
-      body: Column(
-        children: [
-          if (_memberId != null) _buildCurrentProfile(),
-          if (_reminders.isNotEmpty) _buildReminders(),
-          _buildCategories(),
-          Expanded(child: _buildGrid()),
+      appBar: AppBar(
+        title: InkWell(
+          onTap: loggedIn ? () => _open('/health_profile') : null,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  loggedIn ? (_profileName ?? widget._title) : widget._title,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (loggedIn) const Icon(Icons.arrow_drop_down),
+            ],
+          ),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Kế hoạch tập',
+            onPressed: _onPlan,
+            icon: Badge(
+              isLabelVisible: _planCount > 0,
+              label: Text('$_planCount'),
+              child: const Icon(Icons.checklist),
+            ),
+          ),
         ],
       ),
-      endDrawer: Drawer(
-        child: ListView(
-          padding: const EdgeInsets.all(8),
-          children: [
-            if (_memberId == null) ...[
-              ElevatedButton.icon(
-                onPressed: _onLogin,
-                label: Text('Đăng nhập'),
-                icon: Icon(Icons.login),
-              ),
-              ElevatedButton.icon(
-                onPressed: _onRegister,
-                label: Text('Đăng ký'),
-                icon: Icon(Icons.person),
-              ),
-            ] else ...[
-              ElevatedButton.icon(
-                onPressed: () => _go('/profile'),
-                label: Text(_email != null ? _email! : 'Hồ sơ'),
-                icon: Icon(Icons.details),
-              ),
-              ElevatedButton.icon(
-                onPressed: () => _go('/health_profile'),
-                label: Text('Hồ sơ người thân'),
-                icon: Icon(Icons.family_restroom),
-              ),
-              ElevatedButton.icon(
-                onPressed: () => _go('/plan'),
-                label: Text('Kế hoạch hôm nay'),
-                icon: Icon(Icons.checklist),
-              ),
-              ElevatedButton.icon(
-                onPressed: () => _go('/schedule'),
-                label: Text('Lịch tập'),
-                icon: Icon(Icons.event),
-              ),
-              ElevatedButton.icon(
-                onPressed: () => _go('/activities'),
-                label: Text('Nhật ký tập luyện'),
-                icon: Icon(Icons.directions_run),
-              ),
-              ElevatedButton.icon(
-                onPressed: () => _go('/metrics'),
-                label: Text('Chỉ số cơ thể'),
-                icon: Icon(Icons.monitor_weight),
-              ),
-              ElevatedButton.icon(
-                onPressed: () => _go('/goal'),
-                label: Text('Mục tiêu'),
-                icon: Icon(Icons.flag),
-              ),
-              ElevatedButton.icon(
-                onPressed: () => _go('/stats'),
-                label: Text('Thống kê'),
-                icon: Icon(Icons.bar_chart),
-              ),
-              // Chỉ admin thấy Thành viên, Vai trò, Quản lý bài tập
-              if (_role == 'admin') ...[
+      body: Column(
+        children: [
+          if (_reminders.isNotEmpty) _buildReminders(),
+          _buildSearch(),
+          _buildCategories(),
+          Expanded(
+            child: _activityTypes.isEmpty
+                ? const Center(child: Text('Không có bài tập'))
+                : SingleChildScrollView(
+                    controller: _scrollController,
+                    child: Column(
+                      children: [
+                        _buildGrid(),
+                        if (_totalItems > 0) _buildPagination(),
+                      ],
+                    ),
+                  ),
+          ),
+        ],
+      ),
+      drawer: Drawer(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.all(8),
+            children: [
+              if (!loggedIn) ...[
                 ElevatedButton.icon(
-                  onPressed: () => _go('/member'),
-                  label: Text('Thành viên'),
-                  icon: Icon(Icons.people),
+                  onPressed: _onLogin,
+                  label: const Text('Đăng nhập'),
+                  icon: const Icon(Icons.login),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () => _go('/role'),
-                  label: Text('Vai trò'),
-                  icon: Icon(Icons.security),
+                  onPressed: _onRegister,
+                  label: const Text('Đăng ký'),
+                  icon: const Icon(Icons.person),
+                ),
+              ] else ...[
+                // Khung Avatar tròn + thông tin tài khoản ở đầu menu 3 gạch
+                Card(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _go('/profile'),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 28,
+                            backgroundImage: _hasValidAvatar
+                                ? FileImage(File(_avatarPath!))
+                                : null,
+                            child: _hasValidAvatar
+                                ? null
+                                : const Icon(Icons.person, size: 28),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  _profileName ?? 'Tài khoản',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                                Text(
+                                  _email ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () => _go('/health_overview'),
-                  label: Text('Sức khỏe thành viên'),
-                  icon: Icon(Icons.monitor_heart),
+                  onPressed: () => _go('/profile'),
+                  label: const Text('Tài khoản & Ảnh đại diện'),
+                  icon: const Icon(Icons.account_circle),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () => _go('/activity_type'),
-                  label: Text('Quản lý bài tập'),
-                  icon: Icon(Icons.fitness_center),
+                  onPressed: () => _go('/health_profile'),
+                  label: const Text('Hồ sơ người thân'),
+                  icon: const Icon(Icons.family_restroom),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () => _go('/plan'),
+                  label: const Text('Kế hoạch tập'),
+                  icon: const Icon(Icons.checklist),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () => _go('/sessions'),
+                  label: const Text('Lịch tập'),
+                  icon: const Icon(Icons.event_available),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () => _go('/metrics'),
+                  label: const Text('Chỉ số cơ thể'),
+                  icon: const Icon(Icons.monitor_weight),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () => _go('/goal'),
+                  label: const Text('Mục tiêu'),
+                  icon: const Icon(Icons.flag),
+                ),
+                ElevatedButton.icon(
+                  onPressed: () => _go('/stats'),
+                  label: const Text('Thống kê'),
+                  icon: const Icon(Icons.bar_chart),
+                ),
+                if (_role == 'admin') ...[
+                  const Divider(),
+                  ElevatedButton.icon(
+                    onPressed: () => _go('/member'),
+                    label: const Text('Thành viên'),
+                    icon: const Icon(Icons.people),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _go('/category'),
+                    label: const Text('Quản lý danh mục'),
+                    icon: const Icon(Icons.category),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _go('/activity_type'),
+                    label: const Text('Quản lý bài tập'),
+                    icon: const Icon(Icons.fitness_center),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _go('/admin_sessions'),
+                    label: const Text('Lịch tập thành viên'),
+                    icon: const Icon(Icons.event_note),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: () => _go('/health_overview'),
+                    label: const Text('Sức khỏe thành viên'),
+                    icon: const Icon(Icons.monitor_heart),
+                  ),
+                  const Divider(),
+                ],
+                ElevatedButton.icon(
+                  onPressed: _onLogout,
+                  label: const Text('Đăng xuất'),
+                  icon: const Icon(Icons.logout),
                 ),
               ],
-              ElevatedButton.icon(
-                onPressed: _onLogout,
-                label: Text('Đăng xuất'),
-                icon: Icon(Icons.logout),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 
-  // Cho biết đang xem hồ sơ của ai, bấm "Đổi" để chọn người khác
-  Widget _buildCurrentProfile() {
-    return Card(
-      margin: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Row(
-          children: [
-            const Icon(Icons.person),
-            const SizedBox(width: 8),
-            Expanded(child: Text('Đang xem hồ sơ: ${_profileName ?? ''}')),
-            ElevatedButton.icon(
-              onPressed: () => _open('/health_profile'),
-              label: const Text('Đổi'),
-              icon: const Icon(Icons.swap_horiz),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Khung nhắc nhở (chỉ hiện khi đã đăng nhập và có nhắc nhở)
   Widget _buildReminders() {
     return Card(
       margin: const EdgeInsets.all(8),
@@ -226,7 +342,10 @@ class _HomePageState extends State<HomePage> {
               children: [
                 const Icon(Icons.notifications_active),
                 const SizedBox(width: 8),
-                Text('Nhắc nhở', style: Theme.of(context).textTheme.titleMedium),
+                Text(
+                  'Nhắc nhở',
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ],
             ),
             const SizedBox(height: 4),
@@ -237,7 +356,40 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Các chip lọc theo nhóm bài tập
+  Widget _buildSearch() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (_) {
+          setState(() {
+            _currentPage = 1;
+          });
+          _loadActivityTypes();
+        },
+        decoration: InputDecoration(
+          hintText: 'Tìm bài tập theo tên',
+          prefixIcon: const Icon(Icons.search),
+          suffixIcon: _searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Xóa từ khóa',
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() {
+                      _currentPage = 1;
+                    });
+                    _loadActivityTypes();
+                  },
+                ),
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+      ),
+    );
+  }
+
   Widget _buildCategories() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -252,6 +404,7 @@ class _HomePageState extends State<HomePage> {
               onSelected: (bool selected) {
                 setState(() {
                   _categoryId = selected ? item.id : null;
+                  _currentPage = 1;
                 });
                 _loadActivityTypes();
               },
@@ -262,12 +415,10 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Lưới bài tập
   Widget _buildGrid() {
-    if (_activityTypes.isEmpty) {
-      return const Center(child: Text('Không có bài tập'));
-    }
     return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.all(8),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
@@ -298,8 +449,8 @@ class _HomePageState extends State<HomePage> {
                 ),
                 ElevatedButton.icon(
                   onPressed: () => _onDetails(item.id!),
-                  label: Text('Chi tiết'),
-                  icon: Icon(Icons.info),
+                  label: const Text('Chi tiết'),
+                  icon: const Icon(Icons.info),
                 ),
               ],
             ),
@@ -309,25 +460,88 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  void _goToPage(int page) {
+    setState(() => _currentPage = page);
+    _loadActivityTypes();
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  Widget _buildPagination() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                tooltip: 'Trang trước',
+                onPressed: _currentPage > 1
+                    ? () => _goToPage(_currentPage - 1)
+                    : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              ...List.generate(_totalPages, (index) {
+                int page = index + 1;
+                bool isSelected = page == _currentPage;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: isSelected
+                      ? ElevatedButton(onPressed: () {}, child: Text('$page'))
+                      : OutlinedButton(
+                          onPressed: () => _goToPage(page),
+                          child: Text('$page'),
+                        ),
+                );
+              }),
+              IconButton(
+                tooltip: 'Trang sau',
+                onPressed: _currentPage < _totalPages
+                    ? () => _goToPage(_currentPage + 1)
+                    : null,
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Trang $_currentPage / $_totalPages (Tổng $_totalItems bài)',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
   void _onDetails(int id) async {
     await Navigator.pushNamed(context, '/details', arguments: id);
     await _loadData();
   }
 
-  // Mở trang chức năng, quay về thì tải lại nhắc nhở và hồ sơ đang xem
-  void _open(String route) async {
+  Future<void> _open(String route) async {
     await Navigator.pushNamed(context, route);
     await _loadData();
+    _loadCategories();
+    _loadActivityTypes();
   }
 
-  // Giống _open nhưng đóng menu bên phải trước
   void _go(String route) {
     Navigator.pop(context);
     _open(route);
   }
 
+  void _onPlan() {
+    if (_memberId == null) {
+      showMessage(context, 'Vui lòng đăng nhập để dùng kế hoạch tập');
+      return;
+    }
+    _open('/plan');
+  }
+
   void _onLogin() async {
-    Navigator.pop(context); // đóng menu
+    Navigator.pop(context);
     var result = await Navigator.pushNamed(context, '/login');
     if (result == true) {
       await _loadData();
@@ -335,12 +549,15 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _onRegister() async {
-    Navigator.pop(context); // đóng menu
-    await Navigator.pushNamed(context, "/register");
+    Navigator.pop(context);
+    var result = await Navigator.pushNamed(context, "/register");
+    if (result == true) {
+      await _loadData();
+    }
   }
 
   void _onLogout() async {
-    Navigator.pop(context); // đóng menu
+    Navigator.pop(context);
     await SessionHelper.delete();
     await _loadData();
   }

@@ -4,7 +4,6 @@ import 'package:health_app/health_profile_repository.dart';
 import 'package:health_app/helper.dart';
 import 'package:health_app/session_helper.dart';
 
-/// Hồ sơ sức khỏe của bản thân và người thân: chọn hồ sơ đang xem, thêm, sửa, xóa.
 class HealthProfilePage extends StatefulWidget {
   final String _title;
   const HealthProfilePage({super.key, required this._title});
@@ -16,7 +15,6 @@ class HealthProfilePage extends StatefulWidget {
 class _HealthProfilePageState extends State<HealthProfilePage> {
   List<HealthProfile> _items = [];
   String? _currentId;
-  String? _confirmId; // hồ sơ đang chờ bấm xóa lần hai
 
   @override
   void initState() {
@@ -33,7 +31,6 @@ class _HealthProfilePageState extends State<HealthProfilePage> {
     setState(() {
       _items = data;
       _currentId = pid;
-      _confirmId = null;
     });
   }
 
@@ -57,23 +54,22 @@ class _HealthProfilePageState extends State<HealthProfilePage> {
               itemBuilder: (context, index) {
                 HealthProfile item = _items[index];
                 bool isCurrent = item.id == _currentId;
-                bool isSelf = item.relationship == 'Bản thân';
                 return Card(
                   child: ListTile(
-                    leading: Icon(isCurrent ? Icons.check_circle : Icons.person),
+                    leading: Icon(
+                      isCurrent ? Icons.check_circle : Icons.person,
+                    ),
                     title: Text(item.name),
                     subtitle: Text(
-                      _confirmId == item.id
-                          ? 'Xóa sẽ mất toàn bộ dữ liệu sức khỏe. Bấm xóa lần nữa để xác nhận'
-                          : '${item.relationship} • ${item.age} tuổi'
-                                '${isCurrent ? ' • Đang xem' : ''}',
+                      '${item.relationship} • ${item.age} tuổi'
+                      '${isCurrent ? ' • Đang xem' : ''}',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         if (!isCurrent)
                           IconButton(
-                            tooltip: 'Xem hồ sơ này',
+                            tooltip: 'Đổi hồ sơ',
                             onPressed: () => _onSelect(item),
                             icon: const Icon(Icons.swap_horiz),
                           ),
@@ -82,16 +78,11 @@ class _HealthProfilePageState extends State<HealthProfilePage> {
                           onPressed: () => _onEdit(item),
                           icon: const Icon(Icons.edit),
                         ),
-                        // Không xóa hồ sơ "Bản thân" và hồ sơ đang xem
-                        if (!isSelf && !isCurrent)
-                          IconButton(
-                            tooltip: 'Xóa',
-                            onPressed: () => _onDelete(item),
-                            icon: Icon(
-                              Icons.delete,
-                              color: _confirmId == item.id ? Colors.red : null,
-                            ),
-                          ),
+                        IconButton(
+                          tooltip: 'Xóa',
+                          onPressed: () => _onDelete(item),
+                          icon: const Icon(Icons.delete),
+                        ),
                       ],
                     ),
                   ),
@@ -122,7 +113,7 @@ class _HealthProfilePageState extends State<HealthProfilePage> {
     }
   }
 
-  // Chuyển hồ sơ đang xem: các trang kế hoạch, lịch, nhật ký... sẽ dùng hồ sơ này
+  // Đổi hồ sơ đang xem: toàn bộ dữ liệu trong app sẽ tải lại theo hồ sơ này
   void _onSelect(HealthProfile item) async {
     await SessionHelper.saveProfile(item);
     if (!mounted) return;
@@ -130,19 +121,50 @@ class _HealthProfilePageState extends State<HealthProfilePage> {
     _loadItems();
   }
 
-  // Bấm lần đầu để cảnh báo, bấm lần hai mới xóa
+  // Hỏi xác nhận rồi xóa hồ sơ cùng toàn bộ dữ liệu con. Không xóa hồ sơ cuối cùng.
   void _onDelete(HealthProfile item) async {
-    if (_confirmId != item.id) {
-      setState(() {
-        _confirmId = item.id;
-      });
+    if (_items.length <= 1) {
+      showMessage(context, 'Không thể xóa hồ sơ duy nhất của tài khoản');
       return;
     }
+    bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Xóa hồ sơ ${item.name}?'),
+        content: const Text(
+          'Toàn bộ kế hoạch, buổi tập, chỉ số cơ thể và mục tiêu của hồ sơ này sẽ bị xóa.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
     int ret = await HealthProfileRepository.delete(item.id);
     if (!mounted) return;
     if (ret > 0) {
+      // Xóa đúng hồ sơ đang xem thì chuyển sang hồ sơ đầu tiên còn lại
+      if (item.id == _currentId) {
+        String? mid = await SessionHelper.memberId;
+        HealthProfile? first = await HealthProfileRepository.getFirstByMember(
+          mid!,
+        );
+        if (first != null) {
+          await SessionHelper.saveProfile(first);
+        }
+      }
+      if (!mounted) return;
       showMessage(context, 'Đã xóa hồ sơ ${item.name}');
       _loadItems();
+    } else if (ret == -1) {
+      showMessage(context, 'Không thể xóa hồ sơ duy nhất của tài khoản');
     } else {
       showMessage(context, 'Xóa thất bại');
     }

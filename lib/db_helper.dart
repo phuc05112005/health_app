@@ -1,16 +1,22 @@
 import 'package:bcrypt/bcrypt.dart';
 import 'package:path/path.dart';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:health_app/helper.dart';
 
-/// Tạo và mở database SQLite (giống mẫu: một singleton dùng chung).
 class DbHelper {
   DbHelper._init();
   static DbHelper instance = DbHelper._init();
   Database? _database;
 
-  // Tạo toàn bộ bảng + dữ liệu mẫu ở lần chạy đầu tiên.
+  // Id cố định của dữ liệu mẫu
+  static const String _adminId = 'member-admin';
+  static const String _userId = 'member-user';
+  static const String _adminProfileId = 'profile-admin';
+  static const String _selfProfileId = 'profile-user-self';
+  static const String _childProfileId = 'profile-user-child';
+
   Future<void> _createDb(Database db, int version) async {
-    // --- Giữ từ mẫu: role + member ---
+    // --- Vai trò và tài khoản ---
     await db.execute("""
       CREATE TABLE role(
         id INT NOT NULL PRIMARY KEY,
@@ -18,7 +24,7 @@ class DbHelper {
       )""");
     await db.execute("""
       INSERT INTO role(id, name) VALUES
-      (238742743, 'member'), (23479827, 'admin');
+      (1, 'member'), (2, 'admin');
     """);
     await db.execute("""
       CREATE TABLE member(
@@ -27,20 +33,33 @@ class DbHelper {
         email TEXT NOT NULL UNIQUE,
         password TEXT NOT NULL,
         givenName TEXT NOT NULL,
-        surname TEXT NOT NULL
+        surname TEXT NOT NULL,
+        isVerified INT NOT NULL DEFAULT 1,
+        otp TEXT,
+        avatar TEXT
       );
     """);
-    // Tài khoản admin có sẵn để đăng nhập thử: admin@health.app / admin123
+    // Admin: admin@health.app / admin123. User mẫu: user@health.app / 123456
     await db.insert('member', {
-      'id': 'admin00000000000000000000000000ab',
-      'roleId': 23479827,
+      'id': _adminId,
+      'roleId': 2,
       'email': 'admin@health.app',
       'password': BCrypt.hashpw('admin123', BCrypt.gensalt()),
       'givenName': 'Admin',
       'surname': 'System',
+      'isVerified': 1,
+    });
+    await db.insert('member', {
+      'id': _userId,
+      'roleId': 1,
+      'email': 'user@health.app',
+      'password': BCrypt.hashpw('123456', BCrypt.gensalt()),
+      'givenName': 'An',
+      'surname': 'Nguyễn',
+      'isVerified': 1,
     });
 
-    // --- Hồ sơ sức khỏe: một tài khoản quản lý được nhiều người (bản thân, người thân) ---
+    // --- Hồ sơ sức khỏe: một tài khoản quản lý được nhiều người ---
     await db.execute("""
       CREATE TABLE healthProfile(
         id TEXT NOT NULL PRIMARY KEY,
@@ -50,18 +69,19 @@ class DbHelper {
         birthYear INT NOT NULL
       );
     """);
+    int year = DateTime.now().year;
     await db.insert('healthProfile', {
-      'id': 'profile00000000000000000000000000a',
-      'memberId': 'admin00000000000000000000000000ab',
+      'id': _adminProfileId,
+      'memberId': _adminId,
       'name': 'Admin System',
       'relationship': 'Bản thân',
       'birthYear': 1990,
     });
 
-    // --- Thư viện bài tập (giống category + bike của mẫu) ---
+    // --- Thư viện bài tập ---
     await db.execute("""
       CREATE TABLE category(
-        id INT NOT NULL PRIMARY KEY,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE
       );
     """);
@@ -69,10 +89,9 @@ class DbHelper {
       INSERT INTO category(id, name) VALUES
       (1, 'Cardio'), (2, 'Sức mạnh'), (3, 'Linh hoạt');
     """);
-    // Các cột equipment, benefit, note cho phép NULL (giống frame, fork... của bike)
     await db.execute("""
       CREATE TABLE activityType(
-        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         categoryId INT NOT NULL REFERENCES category(id),
         name TEXT NOT NULL UNIQUE,
         caloPerMinute REAL NOT NULL,
@@ -100,28 +119,17 @@ class DbHelper {
       (13, 3, 'Pilates', 4, 'Nhẹ', 'Bài tập kiểm soát cơ thể, tập trung cơ lõi.', 'Thảm tập', 'Cải thiện tư thế và sự thăng bằng', NULL);
     """);
 
-    // --- Kế hoạch hôm nay (giống cart của mẫu) ---
+    // --- Kế hoạch tập đang chọn ---
     await db.execute("""
       CREATE TABLE plan(
-        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         profileId TEXT NOT NULL REFERENCES healthProfile(id),
         activityTypeId INT NOT NULL REFERENCES activityType(id),
         minutes INT NOT NULL
       );
     """);
 
-    // --- Nhật ký tập luyện (giống invoice của mẫu) ---
-    await db.execute("""
-      CREATE TABLE activityLog(
-        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
-        profileId TEXT NOT NULL REFERENCES healthProfile(id),
-        activityTypeId INT NOT NULL REFERENCES activityType(id),
-        date TEXT NOT NULL,
-        minutes INT NOT NULL
-      );
-    """);
-
-    // --- Lịch tập + trạng thái (giống invoice + status của mẫu) ---
+    // --- Buổi tập ---
     await db.execute("""
       CREATE TABLE status(
         id INT NOT NULL PRIMARY KEY,
@@ -130,47 +138,174 @@ class DbHelper {
     """);
     await db.execute("""
       INSERT INTO status(id, name) VALUES
-      (1, 'Chờ tập'), (2, 'Đã hoàn thành'), (3, 'Bỏ qua');
+      (1, 'Chờ tập'), (2, 'Hoàn thành'), (3, 'Bỏ qua');
     """);
     await db.execute("""
-      CREATE TABLE schedule(
-        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+      CREATE TABLE workoutSession(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         profileId TEXT NOT NULL REFERENCES healthProfile(id),
-        activityTypeId INT NOT NULL REFERENCES activityType(id),
         statusId INT NOT NULL REFERENCES status(id),
         date TEXT NOT NULL,
         time TEXT NOT NULL,
-        minutes INT NOT NULL
+        totalMinutes INT NOT NULL,
+        totalCalories REAL NOT NULL,
+        note TEXT
+      );
+    """);
+    await db.execute("""
+      CREATE TABLE workoutSessionDetail(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sessionId INT NOT NULL REFERENCES workoutSession(id),
+        activityTypeId INT NOT NULL REFERENCES activityType(id),
+        minutes INT NOT NULL,
+        calories REAL NOT NULL
       );
     """);
 
-    // --- Chỉ số cơ thể ---
+    // --- Chỉ số cơ thể và mục tiêu cân nặng ---
     await db.execute("""
       CREATE TABLE bodyMetric(
-        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         profileId TEXT NOT NULL REFERENCES healthProfile(id),
         date TEXT NOT NULL,
+        time TEXT NOT NULL,
         weight REAL NOT NULL,
-        height REAL NOT NULL
+        height REAL NOT NULL,
+        heartRate INT,
+        systolic INT,
+        diastolic INT,
+        note TEXT
       );
     """);
-
-    // --- Mục tiêu cân nặng ---
     await db.execute("""
       CREATE TABLE goal(
-        id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
         profileId TEXT NOT NULL REFERENCES healthProfile(id),
         startWeight REAL NOT NULL,
         targetWeight REAL NOT NULL,
         createdDate TEXT NOT NULL
       );
     """);
+
+    await _seedSampleData(db);
+  }
+
+  Future<void> _seedSampleData(Database db) async {
+    var metrics = [
+      {
+        'daysAgo': 14,
+        'time': '07:00',
+        'weight': 80.0,
+        'heartRate': 84,
+        'systolic': 132,
+        'diastolic': 85,
+        'note': 'Huyết áp hơi cao trước khi bắt đầu tập luyện',
+      },
+      {
+        'daysAgo': 7,
+        'time': '07:10',
+        'weight': 78.0,
+        'heartRate': 76,
+        'systolic': 124,
+        'diastolic': 80,
+        'note': null,
+      },
+      {
+        'daysAgo': 2,
+        'time': '06:50',
+        'weight': 76.0,
+        'heartRate': 72,
+        'systolic': 118,
+        'diastolic': 76,
+        'note': 'Đo buổi sáng sau khi thức dậy',
+      },
+    ];
+    for (var m in metrics) {
+      await db.insert('bodyMetric', {
+        'profileId': _selfProfileId,
+        'date': Helper.daysAgo(m['daysAgo'] as int),
+        'time': m['time'],
+        'weight': m['weight'],
+        'height': 170.0,
+        'heartRate': m['heartRate'],
+        'systolic': m['systolic'],
+        'diastolic': m['diastolic'],
+        'note': m['note'],
+      });
+    }
+    await db.insert('goal', {
+      'profileId': _selfProfileId,
+      'startWeight': 80.0,
+      'targetWeight': 72.0,
+      'createdDate': Helper.daysAgo(14),
+    });
+
+    await _seedSession(db, 1, '18:00', 'Chạy bộ buổi tối', [
+      [2, 30],
+      [12, 10],
+    ]);
+    await _seedSession(db, 3, '06:30', 'Đạp xe buổi sáng', [
+      [3, 45],
+    ]);
+    await _seedSession(db, 5, '19:15', null, [
+      [11, 30],
+      [9, 15],
+    ]);
+  }
+
+  Future<void> _seedSession(
+    Database db,
+    int daysAgo,
+    String time,
+    String? note,
+    List<List<int>> items,
+  ) async {
+    int totalMinutes = 0;
+    double totalCalories = 0;
+    List details = [];
+    for (List<int> item in items) {
+      var rows = await db.query(
+        'activityType',
+        columns: ['caloPerMinute'],
+        where: 'id = ?',
+        whereArgs: [item[0]],
+      );
+      double calo = (rows.first['caloPerMinute'] as num).toDouble() * item[1];
+      totalMinutes += item[1];
+      totalCalories += calo;
+      details.add({
+        'activityTypeId': item[0],
+        'minutes': item[1],
+        'calories': calo,
+      });
+    }
+    int sessionId = await db.insert('workoutSession', {
+      'profileId': _selfProfileId,
+      'statusId': 2,
+      'date': Helper.daysAgo(daysAgo),
+      'time': time,
+      'totalMinutes': totalMinutes,
+      'totalCalories': totalCalories,
+      'note': note,
+    });
+    for (var detail in details) {
+      await db.insert('workoutSessionDetail', {
+        'sessionId': sessionId,
+        ...detail,
+      });
+    }
   }
 
   Future<Database> _initDb() async {
-    // Đổi tên file so với bản cũ vì cấu trúc bảng đã thay đổi (bản rút gọn).
-    String path = join(await getDatabasesPath(), "healthApp4.db");
-    return await openDatabase(path, version: 1, onCreate: _createDb);
+    String path = join(await getDatabasesPath(), "healthApp8.db");
+    return await openDatabase(
+      path,
+      version: 1,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
+      onCreate: _createDb,
+    );
   }
 
   Future<Database> get database async {

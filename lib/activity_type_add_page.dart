@@ -6,10 +6,11 @@ import 'package:health_app/category_repository.dart';
 import 'package:health_app/helper.dart';
 import 'package:health_app/session_helper.dart';
 
-/// Trang thêm bài tập mới vào thư viện (chỉ admin).
+/// Thêm bài tập mới, hoặc sửa bài tập khi truyền [activity] (chỉ admin).
 class ActivityTypeAddPage extends StatefulWidget {
   final String _title;
-  const ActivityTypeAddPage({super.key, required this._title});
+  final ActivityType? activity;
+  const ActivityTypeAddPage({super.key, required this._title, this.activity});
 
   @override
   State<StatefulWidget> createState() => _ActivityTypeAddPageState();
@@ -31,6 +32,18 @@ class _ActivityTypeAddPageState extends State<ActivityTypeAddPage> {
   @override
   void initState() {
     super.initState();
+    // Chế độ sửa: điền sẵn dữ liệu của bài tập
+    ActivityType? a = widget.activity;
+    if (a != null) {
+      _nameController.text = a.name;
+      _caloController.text = Helper.number(a.caloPerMinute);
+      _descriptionController.text = a.description;
+      _equipmentController.text = a.equipment ?? '';
+      _benefitController.text = a.benefit ?? '';
+      _noteController.text = a.note ?? '';
+      _categoryId = a.categoryId;
+      _intensity = a.intensity;
+    }
     _loadData();
   }
 
@@ -41,6 +54,17 @@ class _ActivityTypeAddPageState extends State<ActivityTypeAddPage> {
     setState(() {
       _categories = data;
     });
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _caloController.dispose();
+    _descriptionController.dispose();
+    _equipmentController.dispose();
+    _benefitController.dispose();
+    _noteController.dispose();
+    super.dispose();
   }
 
   @override
@@ -63,6 +87,7 @@ class _ActivityTypeAddPageState extends State<ActivityTypeAddPage> {
                 spacing: 8,
                 children: _categories.map((item) {
                   return FilterChip(
+                    avatar: Icon(Helper.categoryIcon(item.id!), size: 18),
                     label: Text(item.name),
                     selected: _categoryId == item.id,
                     onSelected: (bool selected) {
@@ -92,7 +117,9 @@ class _ActivityTypeAddPageState extends State<ActivityTypeAddPage> {
               TextFormField(
                 controller: _caloController,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: 'Calo tiêu hao mỗi phút'),
+                decoration: InputDecoration(
+                  labelText: 'Calo tiêu hao mỗi phút',
+                ),
               ),
               TextFormField(
                 controller: _descriptionController,
@@ -100,15 +127,21 @@ class _ActivityTypeAddPageState extends State<ActivityTypeAddPage> {
               ),
               TextFormField(
                 controller: _equipmentController,
-                decoration: InputDecoration(labelText: 'Dụng cụ (có thể bỏ trống)'),
+                decoration: InputDecoration(
+                  labelText: 'Dụng cụ (có thể bỏ trống)',
+                ),
               ),
               TextFormField(
                 controller: _benefitController,
-                decoration: InputDecoration(labelText: 'Lợi ích (có thể bỏ trống)'),
+                decoration: InputDecoration(
+                  labelText: 'Lợi ích (có thể bỏ trống)',
+                ),
               ),
               TextFormField(
                 controller: _noteController,
-                decoration: InputDecoration(labelText: 'Lưu ý (có thể bỏ trống)'),
+                decoration: InputDecoration(
+                  labelText: 'Lưu ý (có thể bỏ trống)',
+                ),
               ),
               const SizedBox(height: 16),
               Row(
@@ -163,29 +196,36 @@ class _ActivityTypeAddPageState extends State<ActivityTypeAddPage> {
       return;
     }
     if (calo == null || calo <= 0 || calo > 50) {
-      _setError('Calo mỗi phút phải là số từ 0 đến 50');
+      _setError('Calo mỗi phút phải là số lớn hơn 0 và không quá 50');
       return;
     }
+    ActivityType obj = ActivityType(
+      id: widget.activity?.id,
+      categoryId: _categoryId!,
+      name: name,
+      caloPerMinute: calo,
+      intensity: _intensity,
+      description: description,
+      equipment: _optional(_equipmentController),
+      benefit: _optional(_benefitController),
+      note: _optional(_noteController),
+    );
     int ret = 0;
     try {
-      ret = await ActivityTypeRepository.add(
-        ActivityType(
-          categoryId: _categoryId!,
-          name: name,
-          caloPerMinute: calo,
-          intensity: _intensity,
-          description: description,
-          equipment: _optional(_equipmentController),
-          benefit: _optional(_benefitController),
-          note: _optional(_noteController),
-        ),
-      );
+      if (widget.activity == null) {
+        ret = await ActivityTypeRepository.add(obj);
+      } else {
+        ret = await ActivityTypeRepository.update(obj);
+      }
     } catch (ex) {
       debugPrint(ex.toString()); // thường do trùng tên bài tập
     }
     if (!mounted) return;
     if (ret > 0) {
-      showMessage(context, 'Đã thêm bài tập');
+      showMessage(
+        context,
+        widget.activity == null ? 'Đã thêm bài tập' : 'Đã cập nhật bài tập',
+      );
       Navigator.pop(context, true);
     } else {
       _setError('Lưu thất bại (tên bài tập có thể đã tồn tại)');

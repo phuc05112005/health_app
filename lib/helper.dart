@@ -1,4 +1,5 @@
 import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 void showMessage(BuildContext context, String msg) {
@@ -23,6 +24,11 @@ class Helper {
     return '${d.year}-${_two(d.month)}-${_two(d.day)}';
   }
 
+  /// Đổi giờ sang chuỗi HH:mm (dạng lưu trong database).
+  static String timeToString(TimeOfDay t) {
+    return '${_two(t.hour)}:${_two(t.minute)}';
+  }
+
   /// Ngày hôm nay, dạng yyyy-MM-dd.
   static String today() => dateToString(DateTime.now());
 
@@ -35,19 +41,37 @@ class Helper {
   /// Ngày cách đây [days] ngày, dạng yyyy-MM-dd.
   static String daysAgo(int days) => addDays(today(), -days);
 
-  /// [count] ngày tới, bắt đầu từ hôm nay.
-  static List<String> nextDays(int count) {
-    List<String> list = [];
-    for (int i = 0; i < count; i++) {
-      list.add(addDays(today(), i));
-    }
-    return list;
-  }
-
   /// Giờ hiện tại, dạng HH:mm.
   static String nowTime() {
     DateTime n = DateTime.now();
     return '${_two(n.hour)}:${_two(n.minute)}';
+  }
+
+  /// Ngày giờ (yyyy-MM-dd, HH:mm) đã qua so với hiện tại chưa.
+  static bool isPast(String date, String time) {
+    return '$date $time'.compareTo('${today()} ${nowTime()}') < 0;
+  }
+
+  /// Ngày giờ (yyyy-MM-dd, HH:mm) còn ở tương lai so với hiện tại.
+  static bool isFuture(String date, String time) {
+    return '$date $time'.compareTo('${today()} ${nowTime()}') > 0;
+  }
+
+  /// Số ngày từ [date] (yyyy-MM-dd) đến hôm nay.
+  static int daysSince(String date) {
+    DateTime a = DateTime.parse(date);
+    DateTime b = DateTime.parse(today());
+    return b.difference(a).inDays;
+  }
+
+  /// Hiển thị ngày dạng dd/MM/yyyy.
+  static String displayDate(String date) {
+    return '${date.substring(8, 10)}/${date.substring(5, 7)}/${date.substring(0, 4)}';
+  }
+
+  /// Hiển thị ngày dạng dd/MM.
+  static String shortDate(String date) {
+    return '${date.substring(8, 10)}/${date.substring(5, 7)}';
   }
 
   /// Nhãn ngắn để hiển thị: "Hôm nay" hoặc "T6 04/12".
@@ -55,18 +79,7 @@ class Helper {
     if (date == today()) return 'Hôm nay';
     List<String> names = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
     DateTime d = DateTime.parse(date);
-    return '${names[d.weekday - 1]} ${date.substring(8, 10)}/${date.substring(5, 7)}';
-  }
-
-  /// Chuẩn hóa giờ nhập vào thành HH:mm. Sai định dạng thì trả null.
-  static String? normalizeTime(String text) {
-    List<String> parts = text.trim().split(':');
-    if (parts.length != 2) return null;
-    int? h = int.tryParse(parts[0]);
-    int? m = int.tryParse(parts[1]);
-    if (h == null || m == null) return null;
-    if (h < 0 || h > 23 || m < 0 || m > 59) return null;
-    return '${_two(h)}:${_two(m)}';
+    return '${names[d.weekday - 1]} ${shortDate(date)}';
   }
 
   /// Đọc số thực từ ô nhập (chấp nhận dấu phẩy). Sai thì trả null.
@@ -84,7 +97,16 @@ class Helper {
     return v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
   }
 
-  /// Biểu tượng theo nhóm bài tập.
+  /// Các mẫu cho LIKE '%từ khóa%'. SQLite chỉ không phân biệt hoa thường với
+  /// chữ ASCII, nên thêm mẫu viết hoa chữ đầu để "đi bộ" vẫn tìm ra "Đi bộ".
+  static List<String> likePatterns(String keyword) {
+    String kw = keyword.trim();
+    String cap = kw.isEmpty ? kw : kw[0].toUpperCase() + kw.substring(1);
+    if (cap == kw) return ['%$kw%'];
+    return ['%$kw%', '%$cap%'];
+  }
+
+  /// Biểu tượng theo nhóm bài tập. Nhóm mới thêm sẽ dùng biểu tượng mặc định.
   static IconData categoryIcon(int categoryId) {
     switch (categoryId) {
       case 1:
@@ -95,6 +117,18 @@ class Helper {
         return Icons.self_improvement;
       default:
         return Icons.sports;
+    }
+  }
+
+  /// Màu theo trạng thái buổi tập.
+  static Color statusColor(int statusId) {
+    switch (statusId) {
+      case 1:
+        return Colors.orange;
+      case 2:
+        return Colors.green;
+      default:
+        return Colors.grey;
     }
   }
 }

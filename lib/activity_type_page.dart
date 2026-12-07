@@ -1,20 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:health_app/activity_type.dart';
+import 'package:health_app/activity_type_add_page.dart';
 import 'package:health_app/activity_type_repository.dart';
 import 'package:health_app/helper.dart';
 import 'package:health_app/session_helper.dart';
 
-/// Quản lý thư viện bài tập (chỉ admin): xem, thêm, xóa.
+/// Quản lý thư viện bài tập (chỉ admin): xem có phân trang, thêm, sửa, xóa.
 class ActivityTypePage extends StatefulWidget {
   final String _title;
-  const ActivityTypePage({super.key, required this._title});
+  const ActivityTypePage({super.key, required String title}) : _title = title;
 
   @override
   State<StatefulWidget> createState() => _ActivityTypePageState();
 }
 
 class _ActivityTypePageState extends State<ActivityTypePage> {
+  static const int _pageSize = 6;
+  final ScrollController _scrollController = ScrollController();
   List<ActivityType> _items = [];
+  int _currentPage = 1;
+  int _totalPages = 1;
+  int _totalItems = 0;
 
   @override
   void initState() {
@@ -22,12 +28,30 @@ class _ActivityTypePageState extends State<ActivityTypePage> {
     _loadItems();
   }
 
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
   void _loadItems() async {
     // Chỉ admin được quản lý bài tập
     if (!await SessionHelper.requireAdmin(context)) return;
-    var data = await ActivityTypeRepository.getActivityTypes();
+
+    int total = await ActivityTypeRepository.countFiltered();
+    int totalPages = total == 0 ? 1 : (total / _pageSize).ceil();
+    int targetPage = _currentPage > totalPages ? totalPages : _currentPage;
+    if (targetPage < 1) targetPage = 1;
+
+    var data = await ActivityTypeRepository.getPaged(
+      page: targetPage,
+      pageSize: _pageSize,
+    );
     if (!mounted) return;
     setState(() {
+      _totalItems = total;
+      _totalPages = totalPages;
+      _currentPage = targetPage;
       _items = data;
     });
   }
@@ -37,71 +61,171 @@ class _ActivityTypePageState extends State<ActivityTypePage> {
     return Scaffold(
       appBar: AppBar(title: Text(widget._title)),
       body: SingleChildScrollView(
+        controller: _scrollController,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
               padding: const EdgeInsets.all(8),
               child: ElevatedButton.icon(
-                onPressed: _onAdd,
+                onPressed: () => _openForm(null),
                 label: const Text('Thêm bài tập'),
                 icon: const Icon(Icons.add),
               ),
             ),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: DataTable(
-                columns: const [
-                  DataColumn(label: Text('Tên')),
-                  DataColumn(label: Text('Nhóm')),
-                  DataColumn(label: Text('Calo/phút')),
-                  DataColumn(label: Text('Mức độ')),
-                  DataColumn(label: Text('Lệnh')),
-                ],
-                rows: _items.map((item) {
-                  return DataRow(
-                    cells: [
-                      DataCell(Text(item.name)),
-                      DataCell(Text(item.categoryName ?? '')),
-                      DataCell(Text(Helper.number(item.caloPerMinute))),
-                      DataCell(Text(item.intensity)),
-                      DataCell(
-                        ElevatedButton.icon(
-                          onPressed: () => _onDelete(item.id!),
-                          label: const Text('Xóa'),
-                          icon: const Icon(Icons.delete),
+            if (_items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('Chưa có bài tập nào')),
+              )
+            else ...[
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: DataTable(
+                  columns: const [
+                    DataColumn(label: Text('Tên')),
+                    DataColumn(label: Text('Nhóm')),
+                    DataColumn(label: Text('Calo/phút')),
+                    DataColumn(label: Text('Mức độ')),
+                    DataColumn(label: Text('Lệnh')),
+                  ],
+                  rows: _items.map((item) {
+                    return DataRow(
+                      cells: [
+                        DataCell(Text(item.name)),
+                        DataCell(Text(item.categoryName ?? '')),
+                        DataCell(Text(Helper.number(item.caloPerMinute))),
+                        DataCell(Text(item.intensity)),
+                        DataCell(
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Sửa',
+                                onPressed: () => _openForm(item),
+                                icon: const Icon(Icons.edit),
+                              ),
+                              IconButton(
+                                tooltip: 'Xóa',
+                                onPressed: () => _onDelete(item),
+                                icon: const Icon(Icons.delete),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  );
-                }).toList(),
+                      ],
+                    );
+                  }).toList(),
+                ),
               ),
-            ),
+              _buildPagination(),
+            ],
           ],
         ),
       ),
     );
   }
 
-  void _onAdd() async {
-    var result = await Navigator.pushNamed(context, '/activity_type_add');
+  void _goToPage(int page) {
+    setState(() => _currentPage = page);
+    _loadItems();
+    if (_scrollController.hasClients) {
+      _scrollController.jumpTo(0);
+    }
+  }
+
+  Widget _buildPagination() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              IconButton(
+                tooltip: 'Trang trước',
+                onPressed: _currentPage > 1
+                    ? () => _goToPage(_currentPage - 1)
+                    : null,
+                icon: const Icon(Icons.chevron_left),
+              ),
+              ...List.generate(_totalPages, (index) {
+                int page = index + 1;
+                bool isSelected = page == _currentPage;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: isSelected
+                      ? ElevatedButton(onPressed: () {}, child: Text('$page'))
+                      : OutlinedButton(
+                          onPressed: () => _goToPage(page),
+                          child: Text('$page'),
+                        ),
+                );
+              }),
+              IconButton(
+                tooltip: 'Trang sau',
+                onPressed: _currentPage < _totalPages
+                    ? () => _goToPage(_currentPage + 1)
+                    : null,
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Trang $_currentPage / $_totalPages (Tổng $_totalItems bài)',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // activity = null là thêm mới, có giá trị là sửa bài tập đó
+  void _openForm(ActivityType? activity) async {
+    var result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ActivityTypeAddPage(
+          title: activity == null ? 'Thêm bài tập' : 'Sửa bài tập',
+          activity: activity,
+        ),
+      ),
+    );
     if (result == true) {
       _loadItems();
     }
   }
 
-  void _onDelete(int id) async {
+  void _onDelete(ActivityType item) async {
     // Bài tập đang được dùng thì không cho xóa để khỏi mất dữ liệu của người dùng
-    int usage = await ActivityTypeRepository.countUsage(id);
+    int usage = await ActivityTypeRepository.countUsage(item.id!);
     if (!mounted) return;
     if (usage > 0) {
       showMessage(
         context,
-        'Không thể xóa: bài tập đang có trong kế hoạch, nhật ký hoặc lịch tập',
+        'Không thể xóa: bài tập đang có trong kế hoạch hoặc buổi tập',
       );
       return;
     }
-    int ret = await ActivityTypeRepository.delete(id);
+    bool? ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Xóa bài tập ${item.name}?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Hủy'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Xóa'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    int ret = await ActivityTypeRepository.delete(item.id!);
     if (!mounted) return;
     if (ret > 0) {
       showMessage(context, 'Đã xóa');

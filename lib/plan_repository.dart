@@ -1,9 +1,11 @@
-import 'package:sqflite_common_ffi/sqflite_common_ffi.dart';
+import 'dart:math';
+
+import 'package:sqflite/sqflite.dart';
 import 'package:health_app/db_helper.dart';
 import 'package:health_app/plan.dart';
 
 class PlanRepository {
-  // Bài tập đã có trong kế hoạch thì cộng thêm phút, chưa có thì thêm dòng mới.
+  // Bài tập đã có trong kế hoạch thì cộng thêm phút (tối đa 600), chưa có thì thêm dòng mới.
   static Future<int> add(Plan obj) async {
     Database db = await DbHelper.instance.database;
     var data = await db.query(
@@ -15,7 +17,7 @@ class PlanRepository {
       int old = data.first['minutes'] as int;
       return await db.update(
         'plan',
-        {'minutes': old + obj.minutes},
+        {'minutes': min(old + obj.minutes, 600)},
         where: 'id = ?',
         whereArgs: [data.first['id']],
       );
@@ -38,10 +40,24 @@ class PlanRepository {
     );
   }
 
-  // Xóa toàn bộ kế hoạch của hồ sơ (sau khi ghi nhật ký).
+  // Xóa toàn bộ kế hoạch của hồ sơ.
   static Future<int> clear(String profileId) async {
     Database db = await DbHelper.instance.database;
-    return await db.delete('plan', where: 'profileId = ?', whereArgs: [profileId]);
+    return await db.delete(
+      'plan',
+      where: 'profileId = ?',
+      whereArgs: [profileId],
+    );
+  }
+
+  // Số bài tập đang có trong kế hoạch (hiển thị trên Badge ở trang chủ).
+  static Future<int> countByProfile(String profileId) async {
+    Database db = await DbHelper.instance.database;
+    var data = await db.rawQuery(
+      "SELECT COUNT(*) AS total FROM plan WHERE profileId = ?",
+      [profileId],
+    );
+    return data.first['total'] as int;
   }
 
   static Future<List<Plan>> getPlans(String profileId) async {
