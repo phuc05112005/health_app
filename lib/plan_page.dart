@@ -6,7 +6,6 @@ import 'package:health_app/plan_repository.dart';
 import 'package:health_app/session_helper.dart';
 import 'package:health_app/workout_session_repository.dart';
 
-/// Kế hoạch tập (giống Cart của Trek Bikes). Nút "Chốt buổi tập" giống Checkout.
 class PlanPage extends StatefulWidget {
   final String _title;
   const PlanPage({super.key, required this._title});

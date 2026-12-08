@@ -7,7 +7,6 @@ import 'package:health_app/health_calc.dart';
 import 'package:health_app/helper.dart';
 import 'package:health_app/session_helper.dart';
 
-/// Mục tiêu cân nặng: xem tiến độ và đặt mục tiêu mới (trang /goal_add).
 class GoalPage extends StatefulWidget {
   final String _title;
   const GoalPage({super.key, required this._title});
@@ -106,7 +105,6 @@ class _GoalPageState extends State<GoalPage> {
   }
 
   void _onSetGoal() async {
-    // Bắt buộc có ít nhất 1 chỉ số cơ thể: cân nặng mới nhất làm cân nặng bắt đầu
     if (_latest == null) {
       showMessage(context, 'Hãy nhập chỉ số cơ thể trước');
       return;

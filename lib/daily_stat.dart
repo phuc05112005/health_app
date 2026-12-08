@@ -1,6 +1,5 @@
-/// Thống kê một ngày: số buổi, tổng phút, tổng calo (kết quả GROUP BY date).
 class DailyStat {
-  final String date; // yyyy-MM-dd
+  final String date;
   final int sessions;
   final int minutes;
   final double calories;

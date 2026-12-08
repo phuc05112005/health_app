@@ -4,7 +4,7 @@ import 'package:health_app/health_profile.dart';
 import 'package:health_app/health_profile_repository.dart';
 import 'package:health_app/session_helper.dart';
 
-/// Tổng quan sức khỏe của mọi hồ sơ (chỉ admin): tìm kiếm, lọc quan hệ và xem đầy đủ chỉ số.
+/// Tổng quan sức khỏe của các thành viên (chỉ admin).
 class HealthOverviewPage extends StatefulWidget {
   final String _title;
   const HealthOverviewPage({super.key, required this._title});
@@ -16,7 +16,6 @@ class HealthOverviewPage extends StatefulWidget {
 class _HealthOverviewPageState extends State<HealthOverviewPage> {
   final TextEditingController _searchController = TextEditingController();
   List<HealthProfile> _allItems = [];
-  String? _selectedRelation;
 
   @override
   void initState() {
@@ -39,31 +38,16 @@ class _HealthOverviewPageState extends State<HealthOverviewPage> {
     });
   }
 
-  List<String> get _relationships {
-    final set = <String>{};
-    for (var item in _allItems) {
-      set.add(item.relationship);
-    }
-    return set.toList();
-  }
-
   List<HealthProfile> get _filteredItems {
     String kw = _searchController.text.trim().toLowerCase();
+    if (kw.isEmpty) return _allItems;
     return _allItems.where((item) {
-      if (_selectedRelation != null && item.relationship != _selectedRelation) {
-        return false;
-      }
-      if (kw.isNotEmpty) {
-        String name = item.name.toLowerCase();
-        String ownerName = (item.ownerName ?? '').toLowerCase();
-        String ownerEmail = (item.ownerEmail ?? '').toLowerCase();
-        if (!name.contains(kw) &&
-            !ownerName.contains(kw) &&
-            !ownerEmail.contains(kw)) {
-          return false;
-        }
-      }
-      return true;
+      String name = item.name.toLowerCase();
+      String ownerName = (item.ownerName ?? '').toLowerCase();
+      String ownerEmail = (item.ownerEmail ?? '').toLowerCase();
+      return name.contains(kw) ||
+          ownerName.contains(kw) ||
+          ownerEmail.contains(kw);
     }).toList();
   }
 
@@ -80,7 +64,7 @@ class _HealthOverviewPageState extends State<HealthOverviewPage> {
               controller: _searchController,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                hintText: 'Tìm theo tên hồ sơ, chủ tài khoản hoặc email',
+                hintText: 'Tìm theo tên thành viên hoặc email',
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _searchController.text.isEmpty
                     ? null
@@ -96,38 +80,6 @@ class _HealthOverviewPageState extends State<HealthOverviewPage> {
               ),
             ),
           ),
-          if (_relationships.isNotEmpty)
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Row(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: const Text('Tất cả'),
-                      selected: _selectedRelation == null,
-                      onSelected: (_) =>
-                          setState(() => _selectedRelation = null),
-                    ),
-                  ),
-                  ..._relationships.map((rel) {
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(rel),
-                        selected: _selectedRelation == rel,
-                        onSelected: (_) => setState(() {
-                          _selectedRelation = _selectedRelation == rel
-                              ? null
-                              : rel;
-                        }),
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
           Expanded(
             child: items.isEmpty
                 ? const Center(child: Text('Không có dữ liệu phù hợp'))
@@ -138,9 +90,7 @@ class _HealthOverviewPageState extends State<HealthOverviewPage> {
                         dataRowMinHeight: 52,
                         dataRowMaxHeight: 68,
                         columns: const [
-                          DataColumn(label: Text('Chủ tài khoản')),
-                          DataColumn(label: Text('Hồ sơ')),
-                          DataColumn(label: Text('Quan hệ')),
+                          DataColumn(label: Text('Thành viên')),
                           DataColumn(label: Text('Tuổi')),
                           DataColumn(label: Text('Cân nặng')),
                           DataColumn(label: Text('Chiều cao')),
@@ -166,12 +116,7 @@ class _HealthOverviewPageState extends State<HealthOverviewPage> {
                                 '${bmi.toStringAsFixed(1)} (${HealthCalc.bmiLabel(bmi)})';
                           }
 
-                          String ownerDisplay = item.ownerName ?? '';
-                          String relationDisplay =
-                              item.relationship == 'Bản thân'
-                              ? 'Bản thân'
-                              : '${item.relationship} của ${ownerDisplay.isNotEmpty ? ownerDisplay : (item.ownerEmail ?? '')}';
-
+                          String ownerDisplay = item.ownerName ?? item.name;
                           String hrText = item.heartRate != null
                               ? '${item.heartRate} bpm'
                               : '—';
@@ -208,8 +153,6 @@ class _HealthOverviewPageState extends State<HealthOverviewPage> {
                                   ],
                                 ),
                               ),
-                              DataCell(Text(item.name)),
-                              DataCell(Text(relationDisplay)),
                               DataCell(Text('${item.age}')),
                               DataCell(Text(weightText)),
                               DataCell(Text(heightText)),

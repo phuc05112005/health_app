@@ -13,8 +13,6 @@ import 'package:health_app/forgot_password_page.dart';
 import 'package:health_app/goal_add_page.dart';
 import 'package:health_app/goal_page.dart';
 import 'package:health_app/health_overview_page.dart';
-import 'package:health_app/health_profile_add_page.dart';
-import 'package:health_app/health_profile_page.dart';
 import 'package:health_app/home_page.dart';
 import 'package:health_app/login_page.dart';
 import 'package:health_app/member_page.dart';
@@ -63,11 +61,7 @@ class MainApp extends StatelessWidget {
         "/goal": (context) => GoalPage(title: 'Mục tiêu'),
         "/goal_add": (context) => GoalAddPage(title: 'Đặt mục tiêu'),
         "/stats": (context) => StatsPage(title: 'Thống kê'),
-        "/health_profile": (context) =>
-            HealthProfilePage(title: 'Hồ sơ người thân'),
-        "/health_profile_add": (context) =>
-            HealthProfileAddPage(title: 'Thêm người thân'),
-        // Khu vực Admin
+        // Admin
         "/member": (context) => MemberPage(title: 'Thành viên'),
         "/role": (context) => RolePage(title: 'Vai trò'),
         "/category": (context) => CategoryPage(title: 'Quản lý danh mục'),

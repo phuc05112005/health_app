@@ -6,8 +6,6 @@ import 'package:health_app/status_repository.dart';
 import 'package:health_app/workout_session.dart';
 import 'package:health_app/workout_session_repository.dart';
 
-/// Admin: xem buổi tập của mọi hồ sơ/thành viên, cập nhật trạng thái,
-/// tìm theo tên hồ sơ/thành viên, lọc theo ngày, xem chi tiết.
 class AdminSessionPage extends StatefulWidget {
   final String _title;
   const AdminSessionPage({super.key, required this._title});

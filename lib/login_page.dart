@@ -97,7 +97,7 @@ class _LoginPageState extends State<LoginPage> {
     String password = _passwordController.text.trim();
     if (email.isEmpty || password.isEmpty) {
       setState(() {
-        _error = "Vui lòng nhập email và mật khẩu";
+        _error = "Vui lòng nhập đầy đủ email và mật khẩu";
       });
       return;
     }
@@ -117,7 +117,6 @@ class _LoginPageState extends State<LoginPage> {
       return;
     }
 
-    // Nếu tài khoản đăng ký mới nhưng chưa xác thực OTP thì gửi mã mới để xác thực
     if (member.isVerified == 0) {
       setState(() {
         _isLoading = true;

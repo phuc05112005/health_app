@@ -53,7 +53,6 @@ class _CategoryPageState extends State<CategoryPage> {
                 Category item = _items[index];
                 return Card(
                   child: ListTile(
-                    leading: Icon(Helper.categoryIcon(item.id!)),
                     title: Text(item.name),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,

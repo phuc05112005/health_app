@@ -33,7 +33,7 @@ class _MetricPageState extends State<MetricPage> {
     String? id = await SessionHelper.profileId;
     String? name = await SessionHelper.profileName;
     var data = await BodyMetricRepository.getByProfile(id!);
-    // Lấy tuổi của hồ sơ để cảnh báo khi là trẻ em
+
     HealthProfile? profile = await HealthProfileRepository.getHealthProfile(id);
     if (!mounted) return;
     setState(() {
@@ -125,7 +125,7 @@ class _MetricPageState extends State<MetricPage> {
                         ),
                         child: ListTile(
                           title: Text(
-                            '${Helper.displayDate(item.date)} ${item.time}: ${item.weight.toStringAsFixed(1)} kg • ${item.height.toStringAsFixed(0)} cm',
+                            '${Helper.displayDate(item.date)} ${item.time}: ${item.weight.toStringAsFixed(1)} kg, ${item.height.toStringAsFixed(0)} cm',
                           ),
                           subtitle: Text(lines.join('\n')),
                           trailing: IconButton(

@@ -3,7 +3,6 @@ import 'package:health_app/db_helper.dart';
 import 'package:health_app/goal.dart';
 
 class GoalRepository {
-  // Thêm mục tiêu mới (mục tiêu mới nhất là mục tiêu hiện tại).
   static Future<int> set(Goal obj) async {
     Database db = await DbHelper.instance.database;
     return await db.insert('goal', obj.toMap());

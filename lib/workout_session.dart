@@ -1,14 +1,12 @@
 import 'package:health_app/helper.dart';
 
-/// Một buổi tập (giống Invoice của Trek Bikes): gộp cả lịch hẹn lẫn nhật ký đã tập.
-/// statusName, profileName, memberEmail, memberName chỉ có khi lấy bằng JOIN.
 class WorkoutSession {
   final int? id;
   final String profileId;
   final String? profileName;
   final String? memberEmail;
   final String? memberName;
-  final int statusId; // 1 Chờ tập, 2 Hoàn thành, 3 Bỏ qua
+  final int statusId;
   final String? statusName;
   final String date; // yyyy-MM-dd
   final String time; // HH:mm
@@ -30,7 +28,6 @@ class WorkoutSession {
     this.note,
   });
 
-  /// Buổi còn "Chờ tập" mà đã qua ngày/giờ hẹn.
   bool get isOverdue => statusId == 1 && Helper.isPast(date, time);
 
   factory WorkoutSession.fromMap(Map<String, dynamic> map) {

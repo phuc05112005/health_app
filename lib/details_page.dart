@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:health_app/activity_type.dart';
 import 'package:health_app/activity_type_repository.dart';
@@ -69,7 +71,28 @@ class _DetailsPageState extends State<DetailsPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(child: Icon(Helper.categoryIcon(item.categoryId), size: 64)),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: item.hasValidImage
+                  ? Image.file(
+                      File(item.image!),
+                      width: double.infinity,
+                      height: 200,
+                      fit: BoxFit.cover,
+                    )
+                  : Container(
+                      width: double.infinity,
+                      height: 140,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .surfaceContainerHighest,
+                      child: Icon(
+                        Helper.categoryIcon(item.categoryId),
+                        size: 64,
+                      ),
+                    ),
+            ),
+            const SizedBox(height: 12),
             Text(item.name, style: Theme.of(context).textTheme.headlineSmall),
             const SizedBox(height: 8),
             Text(item.description),
@@ -88,8 +111,8 @@ class _DetailsPageState extends State<DetailsPage> {
             const SizedBox(height: 16),
             ElevatedButton.icon(
               onPressed: _onAddPlan,
-              label: Text('Thêm vào kế hoạch'),
-              icon: Icon(Icons.add_task),
+              label: const Text('Thêm vào kế hoạch'),
+              icon: const Icon(Icons.add_task),
             ),
             if (_relation.isNotEmpty) ...[
               const SizedBox(height: 16),
@@ -99,7 +122,24 @@ class _DetailsPageState extends State<DetailsPage> {
               ),
               ..._relation.map((r) {
                 return ListTile(
-                  leading: Icon(Helper.categoryIcon(r.categoryId)),
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: r.hasValidImage
+                        ? Image.file(
+                            File(r.image!),
+                            width: 44,
+                            height: 44,
+                            fit: BoxFit.cover,
+                          )
+                        : Container(
+                            width: 44,
+                            height: 44,
+                            color: Theme.of(context)
+                                .colorScheme
+                                .surfaceContainerHighest,
+                            child: Icon(Helper.categoryIcon(r.categoryId)),
+                          ),
+                  ),
                   title: Text(r.name),
                   subtitle: Text('${Helper.number(r.caloPerMinute)} calo/phút'),
                   onTap: () => Navigator.popAndPushNamed(

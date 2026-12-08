@@ -1,5 +1,4 @@
 /// Một bài tập trong buổi tập (giống InvoiceDetails của Trek Bikes).
-/// activityName, caloPerMinute chỉ có khi lấy bằng JOIN với activityType.
 class WorkoutSessionDetail {
   final int? id;
   final int sessionId;

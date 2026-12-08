@@ -9,7 +9,6 @@ class MemberRepository {
     return await db.insert('member', obj.toMap());
   }
 
-  // Đăng ký kèm tạo hồ sơ mặc định
   static Future<int> addWithProfile(
     Member obj,
     String profileId,
@@ -26,6 +25,33 @@ class MemberRepository {
         'relationship': 'Bản thân',
         'birthYear': birthYear,
       });
+      return ret;
+    });
+  }
+
+  // Cập nhật họ, tên ở bảng member và đồng bộ họ tên, năm sinh sang bảng healthProfile.
+  static Future<int> updateAccountInfo({
+    required String memberId,
+    required String profileId,
+    required String surname,
+    required String givenName,
+    required int birthYear,
+  }) async {
+    Database db = await DbHelper.instance.database;
+    String fullName = '$surname $givenName'.trim();
+    return await db.transaction((txn) async {
+      int ret = await txn.update(
+        'member',
+        {'surname': surname, 'givenName': givenName},
+        where: 'id = ?',
+        whereArgs: [memberId],
+      );
+      await txn.update(
+        'healthProfile',
+        {'name': fullName, 'birthYear': birthYear},
+        where: 'id = ?',
+        whereArgs: [profileId],
+      );
       return ret;
     });
   }

@@ -6,7 +6,6 @@ import 'package:health_app/goal_repository.dart';
 import 'package:health_app/helper.dart';
 import 'package:health_app/session_helper.dart';
 
-/// Đặt mục tiêu cân nặng (giảm hoặc tăng so với cân nặng mới nhất).
 class GoalAddPage extends StatefulWidget {
   final String _title;
   const GoalAddPage({super.key, required this._title});

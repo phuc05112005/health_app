@@ -16,9 +16,6 @@ class WorkoutSessionRepository {
       JOIN member ON healthProfile.memberId = member.id
   """;
 
-  // Chốt buổi tập (giống Checkout của Trek Bikes): chuyển toàn bộ plan của hồ sơ
-  // thành 1 workoutSession + các workoutSessionDetail, rồi xóa trống plan.
-  // Trả về id buổi tập mới, 0 nếu kế hoạch đang trống.
   static Future<int> checkout({
     required String profileId,
     required int statusId,
@@ -87,7 +84,6 @@ class WorkoutSessionRepository {
     return null;
   }
 
-  // Buổi tập của một hồ sơ, mới nhất trước. statusId = null là lấy tất cả.
   static Future<List<WorkoutSession>> getByProfile(
     String profileId, {
     int? statusId,

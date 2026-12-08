@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:health_app/activity_type.dart';
 import 'package:health_app/activity_type_add_page.dart';
@@ -35,7 +37,6 @@ class _ActivityTypePageState extends State<ActivityTypePage> {
   }
 
   void _loadItems() async {
-    // Chỉ admin được quản lý bài tập
     if (!await SessionHelper.requireAdmin(context)) return;
 
     int total = await ActivityTypeRepository.countFiltered();
@@ -82,7 +83,10 @@ class _ActivityTypePageState extends State<ActivityTypePage> {
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: DataTable(
+                  dataRowMinHeight: 56,
+                  dataRowMaxHeight: 64,
                   columns: const [
+                    DataColumn(label: Text('Ảnh')),
                     DataColumn(label: Text('Tên')),
                     DataColumn(label: Text('Nhóm')),
                     DataColumn(label: Text('Calo/phút')),
@@ -92,6 +96,29 @@ class _ActivityTypePageState extends State<ActivityTypePage> {
                   rows: _items.map((item) {
                     return DataRow(
                       cells: [
+                        DataCell(
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: item.hasValidImage
+                                ? Image.file(
+                                    File(item.image!),
+                                    width: 44,
+                                    height: 44,
+                                    fit: BoxFit.cover,
+                                  )
+                                : Container(
+                                    width: 44,
+                                    height: 44,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                                    child: Icon(
+                                      Helper.categoryIcon(item.categoryId),
+                                      size: 24,
+                                    ),
+                                  ),
+                          ),
+                        ),
                         DataCell(Text(item.name)),
                         DataCell(Text(item.categoryName ?? '')),
                         DataCell(Text(Helper.number(item.caloPerMinute))),
@@ -173,7 +200,7 @@ class _ActivityTypePageState extends State<ActivityTypePage> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Trang $_currentPage / $_totalPages (Tổng $_totalItems bài)',
+            'Trang $_currentPage / $_totalPages',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],
@@ -181,7 +208,6 @@ class _ActivityTypePageState extends State<ActivityTypePage> {
     );
   }
 
-  // activity = null là thêm mới, có giá trị là sửa bài tập đó
   void _openForm(ActivityType? activity) async {
     var result = await Navigator.push(
       context,
@@ -198,7 +224,6 @@ class _ActivityTypePageState extends State<ActivityTypePage> {
   }
 
   void _onDelete(ActivityType item) async {
-    // Bài tập đang được dùng thì không cho xóa để khỏi mất dữ liệu của người dùng
     int usage = await ActivityTypeRepository.countUsage(item.id!);
     if (!mounted) return;
     if (usage > 0) {
@@ -226,11 +251,18 @@ class _ActivityTypePageState extends State<ActivityTypePage> {
     );
     if (ok != true) return;
     int ret = await ActivityTypeRepository.delete(item.id!);
-    if (!mounted) return;
     if (ret > 0) {
+      // Xóa luôn file hình ảnh đính kèm của bài tập trên máy
+      if (item.hasValidImage) {
+        try {
+          await File(item.image!).delete();
+        } catch (_) {}
+      }
+      if (!mounted) return;
       showMessage(context, 'Đã xóa');
       _loadItems();
     } else {
+      if (!mounted) return;
       showMessage(context, 'Xóa thất bại');
     }
   }

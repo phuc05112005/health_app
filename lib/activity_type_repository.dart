@@ -4,11 +4,6 @@ import 'package:health_app/db_helper.dart';
 import 'package:health_app/helper.dart';
 
 class ActivityTypeRepository {
-  static const String _select = """
-    SELECT activityType.*, category.name AS categoryName
-    FROM activityType JOIN category ON activityType.categoryId = category.id
-  """;
-
   static Future<int> add(ActivityType obj) async {
     Database db = await DbHelper.instance.database;
     return await db.insert('activityType', obj.toMap());
@@ -29,7 +24,6 @@ class ActivityTypeRepository {
     return await db.delete('activityType', where: 'id = ?', whereArgs: [id]);
   }
 
-  // Đếm số chỗ đang dùng bài tập này (kế hoạch và chi tiết buổi tập).
   static Future<int> countUsage(int id) async {
     Database db = await DbHelper.instance.database;
     int total = 0;
@@ -43,7 +37,6 @@ class ActivityTypeRepository {
     return total;
   }
 
-  // Đếm tổng số bài tập theo điều kiện lọc/tìm kiếm để tính tổng số trang.
   static Future<int> countFiltered({
     int? categoryId,
     String keyword = '',
@@ -98,9 +91,17 @@ class ActivityTypeRepository {
     String whereClause = conditions.isEmpty
         ? ''
         : 'WHERE ${conditions.join(' AND ')}';
+
     int offset = (page - 1) * pageSize;
     var data = await db.rawQuery(
-      "$_select $whereClause ORDER BY activityType.id DESC LIMIT ? OFFSET ?",
+      """
+      SELECT activityType.*, category.name AS categoryName
+      FROM activityType
+      JOIN category ON activityType.categoryId = category.id
+      $whereClause
+      ORDER BY activityType.id DESC
+      LIMIT ? OFFSET ?
+      """,
       [...args, pageSize, offset],
     );
     return data.map(ActivityType.fromMap).toList();
@@ -108,7 +109,12 @@ class ActivityTypeRepository {
 
   static Future<List<ActivityType>> getActivityTypes() async {
     Database db = await DbHelper.instance.database;
-    var data = await db.rawQuery("$_select ORDER BY activityType.id");
+    var data = await db.rawQuery("""
+      SELECT activityType.*, category.name AS categoryName
+      FROM activityType
+      JOIN category ON activityType.categoryId = category.id
+      ORDER BY activityType.id
+    """);
     return data.map(ActivityType.fromMap).toList();
   }
 
@@ -117,7 +123,13 @@ class ActivityTypeRepository {
   ) async {
     Database db = await DbHelper.instance.database;
     var data = await db.rawQuery(
-      "$_select WHERE activityType.categoryId = ? ORDER BY activityType.id",
+      """
+      SELECT activityType.*, category.name AS categoryName
+      FROM activityType
+      JOIN category ON activityType.categoryId = category.id
+      WHERE activityType.categoryId = ?
+      ORDER BY activityType.id
+      """,
       [categoryId],
     );
     return data.map(ActivityType.fromMap).toList();
@@ -140,16 +152,27 @@ class ActivityTypeRepository {
       conditions.add('activityType.categoryId = ?');
       args.add(categoryId);
     }
-    var data = await db.rawQuery(
-      "$_select WHERE ${conditions.join(' AND ')} ORDER BY activityType.id",
-      args,
-    );
+    var data = await db.rawQuery("""
+      SELECT activityType.*, category.name AS categoryName
+      FROM activityType
+      JOIN category ON activityType.categoryId = category.id
+      WHERE ${conditions.join(' AND ')}
+      ORDER BY activityType.id
+      """, args);
     return data.map(ActivityType.fromMap).toList();
   }
 
   static Future<ActivityType?> getActivityType(int id) async {
     Database db = await DbHelper.instance.database;
-    var data = await db.rawQuery("$_select WHERE activityType.id = ?", [id]);
+    var data = await db.rawQuery(
+      """
+      SELECT activityType.*, category.name AS categoryName
+      FROM activityType
+      JOIN category ON activityType.categoryId = category.id
+      WHERE activityType.id = ?
+      """,
+      [id],
+    );
     if (data.isNotEmpty) {
       return ActivityType.fromMap(data.first);
     }
@@ -160,7 +183,13 @@ class ActivityTypeRepository {
   static Future<List<ActivityType>> getRelation(int id, int categoryId) async {
     Database db = await DbHelper.instance.database;
     var data = await db.rawQuery(
-      "$_select WHERE activityType.categoryId = ? AND activityType.id <> ? ORDER BY activityType.id",
+      """
+      SELECT activityType.*, category.name AS categoryName
+      FROM activityType
+      JOIN category ON activityType.categoryId = category.id
+      WHERE activityType.categoryId = ? AND activityType.id <> ?
+      ORDER BY activityType.id
+      """,
       [categoryId, id],
     );
     return data.map(ActivityType.fromMap).toList();

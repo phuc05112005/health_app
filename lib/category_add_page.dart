@@ -47,33 +47,31 @@ class _CategoryAddPageState extends State<CategoryAddPage> {
             children: [
               TextFormField(
                 controller: _nameController,
-                decoration: InputDecoration(labelText: 'Tên danh mục'),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  const Text('Biểu tượng: '),
-                  Icon(Helper.categoryIcon(widget.category?.id ?? 0)),
-                  const Text(' (mặc định theo danh mục)'),
-                ],
+                decoration: const InputDecoration(labelText: 'Tên danh mục'),
               ),
               const SizedBox(height: 16),
               Row(
                 children: [
                   ElevatedButton.icon(
                     onPressed: _onCancel,
-                    label: Text('Hủy'),
-                    icon: Icon(Icons.cancel),
+                    label: const Text('Hủy'),
+                    icon: const Icon(Icons.cancel),
                   ),
                   const SizedBox(width: 8),
                   ElevatedButton.icon(
                     onPressed: _onSave,
-                    label: Text('Lưu'),
-                    icon: Icon(Icons.save),
+                    label: const Text('Lưu'),
+                    icon: const Icon(Icons.save),
                   ),
                 ],
               ),
-              if (_error != null) Text(_error!),
+              if (_error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
             ],
           ),
         ),

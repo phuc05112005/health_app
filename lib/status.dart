@@ -1,4 +1,3 @@
-/// Trạng thái buổi tập (Chờ tập, Hoàn thành, Bỏ qua) - giống Status của Trek Bikes.
 class Status {
   final int id;
   final String name;

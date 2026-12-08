@@ -134,7 +134,7 @@ class _RegisterPageState extends State<RegisterPage> {
     if (!mounted) return;
     if (existing != null) {
       setState(() {
-        _error = "Email này đã được đăng ký";
+        _error = "Email này đã tồn tại";
       });
       return;
     }

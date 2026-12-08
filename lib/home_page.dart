@@ -22,21 +22,25 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   static const int _pageSize = 6;
+  int _currentPage = 1;
+  int _totalPages = 1;
+  int _totalItems = 0;
+
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+
   String? _memberId;
   String? _role;
   String? _email;
   String? _avatarPath;
   String? _profileName;
+
   int _planCount = 0;
   List<String> _reminders = [];
+
   List<Category> _categories = [];
   List<ActivityType> _activityTypes = [];
   int? _categoryId;
-  int _currentPage = 1;
-  int _totalPages = 1;
-  int _totalItems = 0;
 
   Future<void> _loadData() async {
     String? mid = await SessionHelper.memberId;
@@ -98,6 +102,7 @@ class _HomePageState extends State<HomePage> {
       keyword: keyword,
     );
     int totalPages = total == 0 ? 1 : (total / _pageSize).ceil();
+
     int targetPage = _currentPage > totalPages ? totalPages : _currentPage;
     if (targetPage < 1) targetPage = 1;
 
@@ -142,20 +147,9 @@ class _HomePageState extends State<HomePage> {
     bool loggedIn = _memberId != null;
     return Scaffold(
       appBar: AppBar(
-        title: InkWell(
-          onTap: loggedIn ? () => _open('/health_profile') : null,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  loggedIn ? (_profileName ?? widget._title) : widget._title,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (loggedIn) const Icon(Icons.arrow_drop_down),
-            ],
-          ),
+        title: Text(
+          loggedIn ? (_profileName ?? widget._title) : widget._title,
+          overflow: TextOverflow.ellipsis,
         ),
         actions: [
           IconButton(
@@ -206,7 +200,6 @@ class _HomePageState extends State<HomePage> {
                   icon: const Icon(Icons.person),
                 ),
               ] else ...[
-                // Khung Avatar tròn + thông tin tài khoản ở đầu menu 3 gạch
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   child: InkWell(
@@ -255,17 +248,12 @@ class _HomePageState extends State<HomePage> {
                 ),
                 ElevatedButton.icon(
                   onPressed: () => _go('/profile'),
-                  label: const Text('Tài khoản & Ảnh đại diện'),
+                  label: const Text('Tài khoản'),
                   icon: const Icon(Icons.account_circle),
                 ),
                 ElevatedButton.icon(
-                  onPressed: () => _go('/health_profile'),
-                  label: const Text('Hồ sơ người thân'),
-                  icon: const Icon(Icons.family_restroom),
-                ),
-                ElevatedButton.icon(
                   onPressed: () => _go('/plan'),
-                  label: const Text('Kế hoạch tập'),
+                  label: const Text('Kế hoạch'),
                   icon: const Icon(Icons.checklist),
                 ),
                 ElevatedButton.icon(
@@ -305,16 +293,16 @@ class _HomePageState extends State<HomePage> {
                     label: const Text('Quản lý bài tập'),
                     icon: const Icon(Icons.fitness_center),
                   ),
-                  ElevatedButton.icon(
-                    onPressed: () => _go('/admin_sessions'),
-                    label: const Text('Lịch tập thành viên'),
-                    icon: const Icon(Icons.event_note),
-                  ),
-                  ElevatedButton.icon(
-                    onPressed: () => _go('/health_overview'),
-                    label: const Text('Sức khỏe thành viên'),
-                    icon: const Icon(Icons.monitor_heart),
-                  ),
+                  // ElevatedButton.icon(
+                  //   onPressed: () => _go('/admin_sessions'),
+                  //   label: const Text('Lịch tập thành viên'),
+                  //   icon: const Icon(Icons.event_note),
+                  // ),
+                  // ElevatedButton.icon(
+                  //   onPressed: () => _go('/health_overview'),
+                  //   label: const Text('Sức khỏe thành viên'),
+                  //   icon: const Icon(Icons.monitor_heart),
+                  // ),
                   const Divider(),
                 ],
                 ElevatedButton.icon(
@@ -424,36 +412,56 @@ class _HomePageState extends State<HomePage> {
         crossAxisCount: 2,
         crossAxisSpacing: 8,
         mainAxisSpacing: 8,
-        childAspectRatio: 1.0,
+        childAspectRatio: 0.82,
       ),
       itemCount: _activityTypes.length,
       itemBuilder: (context, index) {
         ActivityType item = _activityTypes[index];
         return Card(
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                Icon(Helper.categoryIcon(item.categoryId), size: 40),
-                Text(
-                  item.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleMedium,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: item.hasValidImage
+                    ? Image.file(File(item.image!), fit: BoxFit.cover)
+                    : Container(
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerHighest,
+                        child: Icon(
+                          Helper.categoryIcon(item.categoryId),
+                          size: 44,
+                        ),
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Column(
+                  children: [
+                    Text(
+                      item.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${Helper.number(item.caloPerMinute)} calo/phút • ${item.intensity}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 6),
+                    ElevatedButton.icon(
+                      onPressed: () => _onDetails(item.id!),
+                      label: const Text('Chi tiết'),
+                      icon: const Icon(Icons.info, size: 18),
+                    ),
+                  ],
                 ),
-                Text(
-                  '${Helper.number(item.caloPerMinute)} calo/phút • ${item.intensity}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                ElevatedButton.icon(
-                  onPressed: () => _onDetails(item.id!),
-                  label: const Text('Chi tiết'),
-                  icon: const Icon(Icons.info),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
@@ -507,7 +515,7 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Trang $_currentPage / $_totalPages (Tổng $_totalItems bài)',
+            'Trang $_currentPage / $_totalPages',
             style: Theme.of(context).textTheme.bodySmall,
           ),
         ],

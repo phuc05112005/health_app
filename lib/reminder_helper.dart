@@ -31,17 +31,15 @@ class ReminderHelper {
       list.add('Bạn có $overdue buổi tập quá hạn chưa xác nhận');
     }
 
-    // 3. Sau 15:00 mà hôm nay chưa có buổi nào hoàn thành
     int done = await WorkoutSessionRepository.countByDateAndStatus(
       profileId,
       today,
       2,
     );
-    if (done == 0 && now.compareTo('15:00') >= 0) {
+    if (done == 0 && now.compareTo('22:00') >= 0) {
       list.add('Hôm nay chưa có buổi tập nào hoàn thành');
     }
 
-    // 4. Từ 7 ngày chưa cập nhật cân nặng
     BodyMetric? latest = await BodyMetricRepository.getLatest(profileId);
     if (latest == null) {
       list.add(

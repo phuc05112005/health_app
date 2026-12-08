@@ -4,7 +4,7 @@ import 'package:health_app/body_metric_repository.dart';
 import 'package:health_app/helper.dart';
 import 'package:health_app/session_helper.dart';
 
-/// Thêm chỉ số: cân nặng, chiều cao (bắt buộc) và nhịp tim, huyết áp, ghi chú (tùy chọn).
+/// Thêm chỉ số: cân nặng, chiều cao (bắt buộc) và ghi chú (tùy chọn).
 class MetricAddPage extends StatefulWidget {
   final String _title;
   const MetricAddPage({super.key, required this._title});
@@ -16,9 +16,9 @@ class MetricAddPage extends StatefulWidget {
 class _MetricAddPageState extends State<MetricAddPage> {
   final _weightController = TextEditingController();
   final _heightController = TextEditingController();
-  final _heartRateController = TextEditingController();
-  final _systolicController = TextEditingController();
-  final _diastolicController = TextEditingController();
+  // final _heartRateController = TextEditingController();
+  // final _systolicController = TextEditingController();
+  // final _diastolicController = TextEditingController();
   final _noteController = TextEditingController();
   DateTime _date = DateTime.now();
   TimeOfDay _time = TimeOfDay.now();
@@ -35,9 +35,9 @@ class _MetricAddPageState extends State<MetricAddPage> {
   void dispose() {
     _weightController.dispose();
     _heightController.dispose();
-    _heartRateController.dispose();
-    _systolicController.dispose();
-    _diastolicController.dispose();
+    // _heartRateController.dispose();
+    // _systolicController.dispose();
+    // _diastolicController.dispose();
     _noteController.dispose();
     super.dispose();
   }
@@ -45,7 +45,6 @@ class _MetricAddPageState extends State<MetricAddPage> {
   void _loadData() async {
     if (!await SessionHelper.requireLogin(context)) return;
     String? id = await SessionHelper.profileId;
-    // Chiều cao ít thay đổi nên điền sẵn từ lần đo gần nhất
     BodyMetric? latest = await BodyMetricRepository.getLatest(id!);
     if (!mounted) return;
     setState(() {
@@ -98,9 +97,11 @@ class _MetricAddPageState extends State<MetricAddPage> {
               ),
               const Divider(height: 24),
               Text(
-                'Chỉ số sinh tồn & ghi chú (không bắt buộc)',
+                'Ghi chú (không bắt buộc)',
                 style: Theme.of(context).textTheme.titleSmall,
               ),
+              // giao diện nhập nhịp tim và huyết áp
+              /*
               TextFormField(
                 controller: _heartRateController,
                 keyboardType: TextInputType.number,
@@ -138,6 +139,7 @@ class _MetricAddPageState extends State<MetricAddPage> {
                   ),
                 ],
               ),
+              */
               TextFormField(
                 controller: _noteController,
                 maxLines: 2,
@@ -229,6 +231,8 @@ class _MetricAddPageState extends State<MetricAddPage> {
       return;
     }
 
+    // Tạm ẩn kiểm tra nhịp tim và huyết áp
+    /*
     // Kiểm tra nhịp tim (nếu có nhập)
     int? heartRate;
     String hrText = _heartRateController.text.trim();
@@ -264,11 +268,12 @@ class _MetricAddPageState extends State<MetricAddPage> {
         return;
       }
     }
+    */
 
     String date = Helper.dateToString(_date);
     String time = Helper.timeToString(_time);
     if (Helper.isFuture(date, time)) {
-      _setError('Thời điểm đo không được ở tương lai');
+      _setError('Thời điểm đo phải ở hiện tại');
       return;
     }
 
@@ -280,9 +285,9 @@ class _MetricAddPageState extends State<MetricAddPage> {
         time: time,
         weight: w,
         height: h,
-        heartRate: heartRate,
-        systolic: systolic,
-        diastolic: diastolic,
+        // heartRate: heartRate,
+        // systolic: systolic,
+        // diastolic: diastolic,
         note: noteText.isEmpty ? null : noteText,
       ),
     );

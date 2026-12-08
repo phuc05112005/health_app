@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:bcrypt/bcrypt.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:path/path.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:health_app/helper.dart';
 
@@ -49,17 +53,8 @@ class DbHelper {
       'surname': 'System',
       'isVerified': 1,
     });
-    await db.insert('member', {
-      'id': _userId,
-      'roleId': 1,
-      'email': 'user@health.app',
-      'password': BCrypt.hashpw('123456', BCrypt.gensalt()),
-      'givenName': 'An',
-      'surname': 'Nguyễn',
-      'isVerified': 1,
-    });
 
-    // --- Hồ sơ sức khỏe: một tài khoản quản lý được nhiều người ---
+    // --- Hồ sơ sức khỏe ---
     await db.execute("""
       CREATE TABLE healthProfile(
         id TEXT NOT NULL PRIMARY KEY,
@@ -97,6 +92,7 @@ class DbHelper {
         caloPerMinute REAL NOT NULL,
         intensity TEXT NOT NULL,
         description TEXT NOT NULL,
+        image TEXT,
         equipment TEXT,
         benefit TEXT,
         note TEXT
@@ -118,6 +114,8 @@ class DbHelper {
       (12, 3, 'Giãn cơ', 2, 'Nhẹ', 'Các động tác kéo giãn sau khi tập.', NULL, 'Giảm đau mỏi cơ, hạn chế chấn thương', 'Giữ mỗi động tác 20 đến 30 giây'),
       (13, 3, 'Pilates', 4, 'Nhẹ', 'Bài tập kiểm soát cơ thể, tập trung cơ lõi.', 'Thảm tập', 'Cải thiện tư thế và sự thăng bằng', NULL);
     """);
+
+    await _seedDefaultActivityImages(db);
 
     // --- Kế hoạch tập đang chọn ---
     await db.execute("""
@@ -188,6 +186,41 @@ class DbHelper {
     """);
 
     await _seedSampleData(db);
+  }
+
+  /// Chép một file ảnh từ thư mục assets sang thư mục tài liệu riêng của app.
+  Future<String?> _copyAssetToAppDir(String assetPath, String fileName) async {
+    try {
+      final byteData = await rootBundle.load(assetPath);
+      final dir = await getApplicationDocumentsDirectory();
+      final file = File(join(dir.path, fileName));
+      await file.writeAsBytes(
+        byteData.buffer.asUint8List(
+          byteData.offsetInBytes,
+          byteData.lengthInBytes,
+        ),
+      );
+      return file.path;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _seedDefaultActivityImages(Database db) async {
+    for (int id = 1; id <= 13; id++) {
+      String? savedPath = await _copyAssetToAppDir(
+        'assets/images/$id.jpg',
+        'seed_activity_$id.jpg',
+      );
+      if (savedPath != null) {
+        await db.update(
+          'activityType',
+          {'image': savedPath},
+          where: r"id = ? AND (image IS NULL OR image = '')",
+          whereArgs: [id],
+        );
+      }
+    }
   }
 
   Future<void> _seedSampleData(Database db) async {
@@ -297,14 +330,22 @@ class DbHelper {
   }
 
   Future<Database> _initDb() async {
-    String path = join(await getDatabasesPath(), "healthApp8.db");
+    String path = join(await getDatabasesPath(), "healthApp9.db");
     return await openDatabase(
       path,
-      version: 1,
+      version: 3,
       onConfigure: (db) async {
         await db.execute('PRAGMA foreign_keys = ON');
       },
       onCreate: _createDb,
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE activityType ADD COLUMN image TEXT');
+        }
+        if (oldVersion < 3) {
+          await _seedDefaultActivityImages(db);
+        }
+      },
     );
   }
 
