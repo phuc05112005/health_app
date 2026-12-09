@@ -185,7 +185,7 @@ class DbHelper {
       );
     """);
 
-    await _seedSampleData(db);
+    //await _seedSampleData(db);
   }
 
   /// Chép một file ảnh từ thư mục assets sang thư mục tài liệu riêng của app.

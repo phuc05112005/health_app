@@ -8,7 +8,7 @@ class EmailHelper {
   static const String _appPassword = 'lsfd zdov yswm kihp';
 
   static String generateOtp() {
-    int code = Random().nextInt(900000) + 100000;
+    int code = Random().nextInt(9999999) + 100000;
     return code.toString();
   }
 

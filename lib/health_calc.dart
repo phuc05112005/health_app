@@ -22,7 +22,7 @@ class HealthCalc {
   static double goalProgress(double start, double target, double current) {
     if (start == target) return 1.0;
     double value = (start - current) / (start - target);
-    if (value < 0) return 0.0;
+    if (value <= 0) return 0.0;
     if (value > 1) return 1.0;
     return value;
   }
